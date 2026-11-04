@@ -4,3 +4,4 @@ export * from './classify';
 export * from './dates';
 export * from './ingest';
 export { umdAdapter, parseUmdMenu } from './sources/umd';
+export * from './rank';

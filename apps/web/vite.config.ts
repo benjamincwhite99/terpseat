@@ -1,0 +1,33 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+import { cloudflare } from "@cloudflare/vite-plugin";
+
+export default defineConfig({
+  plugins: [react(), tailwindcss(), VitePWA({
+    registerType: 'autoUpdate',
+    includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
+    manifest: {
+      name: 'TerpsEat',
+      short_name: 'TerpsEat',
+      description: 'Which UMD dining hall has your favorite food today.',
+      theme_color: '#E21833',
+      background_color: '#0f0f10',
+      display: 'standalone',
+      start_url: '/',
+      scope: '/',
+      icons: [
+        { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    workbox: {
+      navigateFallback: '/index.html',
+      // Menu data must be fresh; never serve Supabase responses from the SW cache.
+      navigateFallbackDenylist: [/^\/auth/],
+    },
+  }), cloudflare()],
+});

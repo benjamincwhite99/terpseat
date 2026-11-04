@@ -1,0 +1,98 @@
+import type { ReactNode } from 'react';
+
+const CONTACT = 'benjamincwhite99@gmail.com';
+const UPDATED = 'November 4, 2026';
+
+function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <article className="space-y-4 pt-2 text-sm leading-relaxed text-zinc-300">
+      <header>
+        <h1 className="text-3xl font-bold text-white">{title}</h1>
+        <p className="text-mute">Last updated {UPDATED}</p>
+      </header>
+      {children}
+    </article>
+  );
+}
+
+const H = ({ children }: { children: ReactNode }) => <h2 className="pt-2 text-base font-semibold text-white">{children}</h2>;
+
+export function Privacy() {
+  return (
+    <Page title="Privacy Policy">
+      <p>
+        TerpsEat is an independent, student-run app that shows which University of Maryland dining hall is serving the
+        dishes you like. It is not affiliated with or endorsed by the University of Maryland or UMD Dining Services.
+      </p>
+      <H>What we collect</H>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          <b>From Google sign-in:</b> your name, email address and Google account ID. We do not receive your password
+          or access any other Google data.
+        </li>
+        <li>
+          <b>What you tell the app:</b> the dishes you like or pass on, dietary preferences, allergens you choose to hide,
+          meal ratings, and notification settings.
+        </li>
+        <li>
+          <b>If you turn on notifications:</b> a push subscription token from your browser so we can send your morning
+          digest.
+        </li>
+      </ul>
+      <H>How we use it</H>
+      <p>
+        Only to run TerpsEat: recommending a dining hall, ranking menus, sending the notifications you asked for, and
+        showing anonymous totals such as “120 Terps like Orange Chicken.” Other users never see your individual likes,
+        name or email.
+      </p>
+      <H>What we don't do</H>
+      <p>We don't sell or rent your data, show ads based on it, or share it with anyone except the providers below.</p>
+      <H>Where it's stored</H>
+      <p>
+        Data is stored with Supabase (database and sign-in) and served through Cloudflare. Menu information comes from
+        UMD's public nutrition website.
+      </p>
+      <H>Deleting your data</H>
+      <p>
+        Email <a className="text-terp underline" href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address you signed in
+        with and we'll delete your account and everything linked to it within 30 days. You can remove individual
+        favorites any time on the Me tab.
+      </p>
+      <H>Changes</H>
+      <p>If this policy changes in a meaningful way we'll update the date above and note it in the app.</p>
+    </Page>
+  );
+}
+
+export function Terms() {
+  return (
+    <Page title="Terms of Service">
+      <p>By using TerpsEat you agree to these terms.</p>
+      <H>The service</H>
+      <p>
+        TerpsEat is a free, student-run app. It is not affiliated with or endorsed by the University of Maryland or UMD
+        Dining Services. Menus are copied automatically from UMD's public nutrition website and may be incomplete,
+        late, or wrong. Dining halls change menus without notice.
+      </p>
+      <H>Allergens and diet info</H>
+      <p>
+        Allergen and diet labels come from UMD's data and our filters are a convenience only.{' '}
+        <b>Never rely on TerpsEat for allergy safety</b> — always confirm with dining staff and posted labels.
+      </p>
+      <H>Your account</H>
+      <p>
+        Use the app for personal, non-commercial purposes. Don't abuse it (for example by automating swipes to
+        manipulate popularity counts). We may suspend accounts that do.
+      </p>
+      <H>No warranty</H>
+      <p>
+        TerpsEat is provided “as is” without warranties of any kind. To the extent allowed by law, we aren't liable for
+        any damages arising from your use of the app.
+      </p>
+      <H>Contact</H>
+      <p>
+        Questions: <a className="text-terp underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>
+      </p>
+    </Page>
+  );
+}

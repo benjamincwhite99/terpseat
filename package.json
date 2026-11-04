@@ -3,12 +3,13 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "apps/*",
     "packages/*",
     "workers/*"
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/shared && tsc -p workers/cron && tsc -p scripts",
+    "typecheck": "tsc -p packages/shared && tsc -p workers/cron && tsc -p scripts && tsc -p apps/web",
     "backfill": "tsx scripts/backfill.ts",
     "scrape:print": "tsx scripts/print-menu.ts",
     "categories": "tsx scripts/apply-categories.ts"
