@@ -32,7 +32,11 @@ export function Privacy() {
         </li>
         <li>
           <b>What you tell the app:</b> the dishes you like or pass on, dietary preferences, allergens you choose to hide,
-          meal ratings, and notification settings.
+          meal ratings, dining hall check-ins (which hall, meal and dishes), and notification settings.
+        </li>
+        <li>
+          <b>Social posts:</b> messages you post in the Social tab. They're linked to your account so we can enforce
+          rate limits and remove abuse, but other users only see the message, when it was posted and your level.
         </li>
         <li>
           <b>If you turn on notifications:</b> a push subscription token from your browser so we can send your morning
@@ -42,8 +46,8 @@ export function Privacy() {
       <H>How we use it</H>
       <p>
         Only to run TerpsEat: recommending a dining hall, ranking menus, sending the notifications you asked for, and
-        showing anonymous totals such as “120 Terps like Orange Chicken.” Other users never see your individual likes,
-        name or email.
+        showing anonymous totals such as “120 Terps like Orange Chicken,” and your own stats page. Other users never see
+        your individual likes, check-ins, name or email.
       </p>
       <H>What we don't do</H>
       <p>We don't sell or rent your data, show ads based on it, or share it with anyone except the providers below.</p>
@@ -56,7 +60,7 @@ export function Privacy() {
       <p>
         Email <a className="text-terp underline" href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address you signed in
         with and we'll delete your account and everything linked to it within 30 days. You can remove individual
-        favorites any time on the Me tab.
+        favorites any time in Settings, undo a check-in on the Today tab, and delete your own Social posts.
       </p>
       <H>Changes</H>
       <p>If this policy changes in a meaningful way we'll update the date above and note it in the app.</p>
@@ -83,6 +87,12 @@ export function Terms() {
       <p>
         Use the app for personal, non-commercial purposes. Don't abuse it (for example by automating swipes to
         manipulate popularity counts). We may suspend accounts that do.
+      </p>
+      <H>Social posts</H>
+      <p>
+        Posts are anonymous to other users, not to us. Don't post harassment, hate, threats, other people's personal
+        information, spam, or anything illegal. Posts that collect enough reports are hidden automatically, and we may
+        remove any post and block an account from posting.
       </p>
       <H>Photos</H>
       <p>

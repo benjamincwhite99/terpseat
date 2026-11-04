@@ -11,7 +11,7 @@ export function Me({ session, profile }: { session: Session | null; profile?: Pr
   if (!session) {
     return (
       <div className="pt-8">
-        <h1 className="mb-4 text-3xl font-bold">Your TerpsEat</h1>
+        <h1 className="mb-4 text-3xl font-bold">Settings</h1>
         <SignInCard title="Sign in" body="Save your favorites and dietary preferences across devices." />
       </div>
     );
@@ -35,8 +35,11 @@ function Profile({ session, profile }: { session: Session; profile: Profile }) {
     <div className="space-y-6 pt-2">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">{profile.display_name?.split(' ')[0] ?? 'You'}</h1>
-          <p className="text-sm text-mute">{session.user.email}</p>
+          <h1 className="text-3xl font-bold">Settings</h1>
+          <p className="text-sm text-mute">
+            {profile.display_name ? `${profile.display_name} · ` : ''}
+            {session.user.email}
+          </p>
         </div>
         <button onClick={() => signOut()} className="rounded-lg border border-line px-3 py-1.5 text-sm text-mute">
           Sign out

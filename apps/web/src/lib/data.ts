@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { localDate, type MenuRow, type PhotoCredit } from '@terpseat/shared';
 import { publicDb, SCHOOL, supabase, TIMEZONE } from './supabase';
 
@@ -295,5 +295,121 @@ export function usePhotoCredits() {
       }
       return [...byUrl.values()].sort((a, b) => a.dish.localeCompare(b.dish));
     },
+  });
+}
+
+// ── Check-ins & stats ────────────────────────────────────────────────────────
+
+export interface CheckIn {
+  hall_id: string;
+  meal: string;
+  dish_ids: string[];
+}
+
+/** The user's check-ins for one day (at most one per meal). */
+export function useCheckIns(userId: string | undefined, date: string) {
+  return useQuery({
+    queryKey: ['checkins', userId, date],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap(
+        await supabase.from('checkins').select('hall_id, meal, dish_ids').eq('date', date),
+      ) as CheckIn[],
+  });
+}
+
+export function useCheckIn(userId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ hallId, meal, dishIds }: { hallId: string; meal: string; dishIds: string[] }) =>
+      unwrap(await supabase.rpc('check_in', { p_hall_id: hallId, p_meal: meal, p_dish_ids: dishIds })),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['checkins', userId] });
+      qc.invalidateQueries({ queryKey: ['stats', userId] });
+    },
+  });
+}
+
+export function useUndoCheckIn(userId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ date, meal }: { date: string; meal: string }) =>
+      unwrap(await supabase.from('checkins').delete().eq('user_id', userId!).eq('date', date).eq('meal', meal)),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['checkins', userId] });
+      qc.invalidateQueries({ queryKey: ['stats', userId] });
+    },
+  });
+}
+
+export interface Stats {
+  xp: number;
+  visits: number;
+  days: number;
+  dishes_eaten: number;
+  swipes: number;
+  likes: number;
+  by_meal: Record<string, number>;
+  by_hall: { hall: string; visits: number }[];
+  top_dishes: { name: string; times: number }[];
+}
+
+export function useStats(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['stats', userId],
+    enabled: !!userId,
+    queryFn: async () => unwrap(await supabase.rpc('my_stats')) as Stats,
+  });
+}
+
+// ── Anonymous chat ───────────────────────────────────────────────────────────
+
+export interface ChatMessage {
+  id: number;
+  body: string;
+  level: number;
+  created_at: string;
+  mine: boolean;
+}
+
+const CHAT_PAGE = 50;
+
+/** Newest first. Polls every 15s while the page is open (no realtime: rows aren't client-readable). */
+export function useChatFeed(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ['chat'],
+    enabled,
+    initialPageParam: null as number | null,
+    queryFn: async ({ pageParam }) =>
+      unwrap(await supabase.rpc('chat_feed', { p_before: pageParam, p_limit: CHAT_PAGE })) as ChatMessage[],
+    getNextPageParam: (last) => (last.length < CHAT_PAGE ? undefined : last.at(-1)!.id),
+    refetchInterval: 15_000,
+  });
+}
+
+export function usePostChat() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: string) => unwrap(await supabase.rpc('post_chat', { p_body: body })) as number,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['chat'] }),
+  });
+}
+
+/** Report (anyone else's message) or remove (your own; admins: any, optionally banning the author). */
+export function useChatAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: 'report' | 'remove' | 'ban' }) =>
+      unwrap(
+        action === 'report'
+          ? await supabase.rpc('report_chat', { p_id: id })
+          : await supabase.rpc('remove_chat', { p_id: id, p_ban: action === 'ban' }),
+      ),
+    onMutate: ({ id }) => {
+      const prev = qc.getQueryData<{ pages: ChatMessage[][]; pageParams: unknown[] }>(['chat']);
+      if (prev) qc.setQueryData(['chat'], { ...prev, pages: prev.pages.map((p) => p.filter((m) => m.id !== id)) });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['chat'], ctx.prev),
   });
 }

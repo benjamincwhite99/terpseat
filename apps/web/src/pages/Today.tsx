@@ -18,7 +18,17 @@ import {
   type SwipeMap,
 } from '@terpseat/shared';
 import { DishImage } from '../components/DishImage';
-import { todayISO, useCurated, useMenu, useSwipes, type Profile } from '../lib/data';
+import {
+  todayISO,
+  useCheckIn,
+  useCheckIns,
+  useCurated,
+  useMenu,
+  useSwipes,
+  useUndoCheckIn,
+  type CheckIn,
+  type Profile,
+} from '../lib/data';
 import { cap, defaultMeal, prettyDate } from '../lib/format';
 import { navigate } from '../lib/router';
 import { pushSupport, usePushSubscribed } from '../lib/push';
@@ -43,12 +53,6 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const [picked, setPicked] = useState<string>();
   const now = useNow();
   const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals, now);
-  // Favorites only show what's being served right now, by the Eastern-time clock.
-  const currentMeal = defaultMeal(meals, now);
-  const favorites = dishes
-    .filter((d) => swipes.get(d.dishId) === true)
-    .map((d) => ({ ...d, where: d.where.filter((w) => currentMeal && w.meals.includes(currentMeal)) }))
-    .filter((d) => d.where.length > 0);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
   // Dinner mostly repeats lunch (or brunch), so hall lists only show what's new.
   const earlierMeal = meal ? repeatsMeal(meal, meals) : undefined;
@@ -62,6 +66,17 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   );
   const likedCount = [...swipes.values()].filter(Boolean).length;
   const hallOrder = [...new Set([...halls.map((h) => h.hallId), ...mealRows.map((r) => r.hall_id)])];
+  const checkIns = useCheckIns(userId, date).data ?? [];
+  const checkIn = meal ? checkIns.find((c) => c.meal === meal) : undefined;
+  // Best hall starts open; the rest are collapsed. Resets when the meal changes.
+  const [openHalls, setOpenHalls] = useState<{ meal?: string; ids: Set<string> }>({ ids: new Set() });
+  const open = openHalls.meal === meal ? openHalls.ids : new Set(hallOrder.slice(0, 1));
+  const toggleHall = (id: string) => {
+    const ids = new Set(open);
+    if (ids.has(id)) ids.delete(id);
+    else ids.add(id);
+    setOpenHalls({ meal, ids });
+  };
 
   return (
     <div>
@@ -77,27 +92,6 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
       {menu.data && rows.length === 0 && (
         <p className="rounded-2xl border border-line bg-card p-5 text-mute">No menus posted for today yet.</p>
       )}
-
-      {rows.length > 0 && signedIn && likedCount > 0 && <FavoritesToday favorites={favorites} meal={currentMeal} />}
-
-      {signedIn && likedCount > 0 && <DigestNudge />}
-
-      {signedIn && unrated > 0 && (
-        <button
-          onClick={() => navigate('/swipe')}
-          className="mb-6 flex w-full items-center justify-between rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-left"
-        >
-          <span>
-            <span className="block text-sm font-semibold text-gold">
-              {unrated} dish{unrated > 1 ? 'es' : ''} today you haven't rated
-            </span>
-            <span className="block text-xs text-mute">Swipe them so we can find more favorites</span>
-          </span>
-          <span className="text-gold">→</span>
-        </button>
-      )}
-
-      <Trending dishes={dishes} />
 
       {meals.length > 0 && (
         <div className="sticky top-0 z-10 -mx-4 mb-4 bg-ink/95 px-4 py-2 backdrop-blur">
@@ -117,12 +111,15 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
 
       {meal && <Hero signedIn={signedIn} likedCount={likedCount} meal={meal} best={halls[0]} />}
 
+      <Trending dishes={dishes} />
+
       {meal &&
         hallOrder.map((hallId) => {
           const hallRows = mealRows.filter((r) => r.hall_id === hallId);
           return (
             <HallSection
               key={hallId}
+              hallId={hallId}
               name={hallRows[0]?.hall ?? ''}
               rows={hallRows}
               swipes={swipes}
@@ -131,9 +128,31 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
               meal={meal}
               earlierMeal={earlierMeal}
               earlier={earlier}
+              open={open.has(hallId)}
+              onToggle={() => toggleHall(hallId)}
+              userId={userId}
+              date={date}
+              checkIn={checkIn}
             />
           );
         })}
+
+      {signedIn && unrated > 0 && (
+        <button
+          onClick={() => navigate('/swipe')}
+          className="mb-4 mt-2 flex w-full items-center justify-between rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-left"
+        >
+          <span>
+            <span className="block text-sm font-semibold text-gold">
+              {unrated} dish{unrated > 1 ? 'es' : ''} today you haven't rated
+            </span>
+            <span className="block text-xs text-mute">Swipe them so we can find more favorites</span>
+          </span>
+          <span className="text-gold">→</span>
+        </button>
+      )}
+
+      {signedIn && likedCount > 0 && <DigestNudge />}
 
       <p className="pb-2 pt-4 text-center text-xs text-mute">
         Photos are representative, not UMD's actual food ·{' '}
@@ -153,51 +172,6 @@ function useNow(): Date {
     return () => clearInterval(id);
   }, []);
   return now;
-}
-
-/** Each liked dish being served right now, with every hall/version. */
-function FavoritesToday({ favorites, meal }: { favorites: DishToday[]; meal?: string }) {
-  return (
-    <section className="mb-6">
-      <h2 className="mb-2 text-xl font-semibold">
-        ❤️ Your favorites now{meal && <span className="ml-2 text-sm font-normal text-mute">{cap(meal)}</span>}
-      </h2>
-      {favorites.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line p-4 text-sm text-mute">
-          None of your favorites are being served {meal ? `for ${meal}` : 'right now'}.{' '}
-          <button onClick={() => navigate('/swipe')} className="text-terp underline">
-            Swipe more dishes
-          </button>
-        </div>
-      ) : (
-        <ul className="space-y-2">
-          {favorites.map((d) => (
-            <li key={d.dishId} className="flex gap-3 rounded-2xl border border-line bg-card p-3">
-              <DishImage
-                name={d.name}
-                category={d.category}
-                imageUrl={d.imageUrl}
-                width={200}
-                className="h-14 w-14 shrink-0 rounded-xl bg-white/5"
-                emojiClass="text-3xl"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{d.name}</p>
-                <ul className="mt-1 space-y-0.5">
-                  {d.where.map((w) => (
-                    <li key={`${w.hallId}-${w.version}`} className="text-xs text-white">
-                      <span className="font-medium">{w.hall}</span>
-                      {w.version !== d.name && <span className="text-mute"> — {w.version}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
 }
 
 function Hero({
@@ -282,6 +256,7 @@ function Trending({ dishes }: { dishes: DishToday[] }) {
 }
 
 function HallSection({
+  hallId,
   name,
   rows,
   swipes,
@@ -290,7 +265,13 @@ function HallSection({
   meal,
   earlierMeal,
   earlier,
+  open,
+  onToggle,
+  userId,
+  date,
+  checkIn,
 }: {
+  hallId: string;
   name: string;
   rows: MenuRow[];
   swipes: SwipeMap;
@@ -301,6 +282,12 @@ function HallSection({
   earlierMeal?: string;
   /** servedKey()s of everything served at the earlier meal. */
   earlier: ReadonlySet<string>;
+  open: boolean;
+  onToggle: () => void;
+  userId?: string;
+  date: string;
+  /** The user's check-in for this meal today, at any hall. */
+  checkIn?: CheckIn;
 }) {
   const [showFull, setShowFull] = useState(false);
   const eligible = rows.filter((r) => passesFilters(r, filters));
@@ -321,72 +308,212 @@ function HallSection({
         .map((r) => [r.food_id, r]),
     ).values(),
   ];
+  const faves = highlighted.filter((r) => tierOf(r, swipes) === 'liked').length;
+  const ateHere = checkIn?.hall_id === hallId;
 
   return (
-    <section className="mb-5">
-      <h2 className="mb-2 text-xl font-semibold">{name}</h2>
-      {shown.length > 0 ? (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
-          {shown.map((r) => {
-            const title = titleOf(r);
-            const versions = [
-              ...new Set(eligible.filter((e) => e.dish_id && e.dish_id === r.dish_id && isNew(e)).map((e) => e.name)),
-            ];
-            const liked = tierOf(r, swipes) === 'liked';
-            return (
-              <li key={r.dish_id ?? r.food_id} className="flex items-center gap-3 px-4 py-3">
-                <DishImage
-                  name={title}
-                  category={r.category}
-                  imageUrl={r.image_url}
-                  width={200}
-                  className="h-11 w-11 shrink-0 rounded-xl bg-white/5"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className={`truncate ${liked ? 'font-semibold' : ''}`}>
-                    {liked && '❤️ '}
-                    {title}
-                  </p>
-                  <p className="truncate text-xs text-mute">{versions.filter((v) => v !== title).join(' · ') || r.station}</p>
-                </div>
-                {r.likes > 0 && <span className="shrink-0 text-xs text-mute">♥ {r.likes}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-mute">
-          {carried.length > 0 ? `Nothing new for ${meal}.` : 'Nothing featured here this meal.'}
-        </p>
-      )}
-      {carried.length > 0 && earlierMeal && (
-        <p className="mt-2 px-1 text-sm leading-relaxed text-mute">
-          <span className="font-medium">Also from {earlierMeal}:</span>{' '}
-          {carried.map((r, i) => (
-            <span key={groupKey(r)}>
-              {i > 0 && ' · '}
-              <span className={tierOf(r, swipes) === 'liked' ? 'text-white' : ''}>
-                {tierOf(r, swipes) === 'liked' && '❤️ '}
-                {titleOf(r)}
-              </span>
-            </span>
-          ))}
-        </p>
-      )}
+    <section className="mb-3 overflow-hidden rounded-2xl border border-line bg-card">
+      <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+        <svg
+          viewBox="0 0 24 24"
+          className={`h-4 w-4 shrink-0 text-mute transition-transform ${open ? 'rotate-90' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+        <span className="flex-1 truncate text-lg font-semibold">{name}</span>
+        {ateHere && <span className="shrink-0 text-xs font-medium text-gold">✓ Ate here</span>}
+        <span className={`shrink-0 text-xs ${faves > 0 ? 'text-white' : 'text-mute'}`}>
+          {faves > 0 ? `❤️ ${faves} fave${faves > 1 ? 's' : ''}` : 'no faves'}
+        </span>
+      </button>
 
-      {rest.length > 0 && (
-        <button onClick={() => setShowFull((s) => !s)} className="mt-2 text-sm text-mute underline-offset-2 hover:underline">
-          {showFull ? 'Hide full menu' : earlierMeal ? `Full menu · ${rest.length} more new` : `Full menu · ${rest.length} more`}
-        </button>
+      {open && (
+        <div className="border-t border-line px-4 pb-4 pt-1">
+          {shown.length > 0 ? (
+            <ul className="divide-y divide-line">
+              {shown.map((r) => {
+                const title = titleOf(r);
+                const versions = [
+                  ...new Set(eligible.filter((e) => e.dish_id && e.dish_id === r.dish_id && isNew(e)).map((e) => e.name)),
+                ];
+                const liked = tierOf(r, swipes) === 'liked';
+                return (
+                  <li key={r.dish_id ?? r.food_id} className="flex items-center gap-3 py-3">
+                    <DishImage
+                      name={title}
+                      category={r.category}
+                      imageUrl={r.image_url}
+                      width={200}
+                      className="h-11 w-11 shrink-0 rounded-xl bg-white/5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className={`truncate ${liked ? 'font-semibold' : ''}`}>
+                        {liked && '❤️ '}
+                        {title}
+                      </p>
+                      <p className="truncate text-xs text-mute">
+                        {versions.filter((v) => v !== title).join(' · ') || r.station}
+                      </p>
+                    </div>
+                    {r.likes > 0 && <span className="shrink-0 text-xs text-mute">♥ {r.likes}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="py-3 text-sm text-mute">
+              {carried.length > 0 ? `Nothing new for ${meal}.` : 'Nothing featured here this meal.'}
+            </p>
+          )}
+          {carried.length > 0 && earlierMeal && (
+            <p className="mt-1 text-sm leading-relaxed text-mute">
+              <span className="font-medium">Also from {earlierMeal}:</span>{' '}
+              {carried.map((r, i) => (
+                <span key={groupKey(r)}>
+                  {i > 0 && ' · '}
+                  <span className={tierOf(r, swipes) === 'liked' ? 'text-white' : ''}>
+                    {tierOf(r, swipes) === 'liked' && '❤️ '}
+                    {titleOf(r)}
+                  </span>
+                </span>
+              ))}
+            </p>
+          )}
+
+          {rest.length > 0 && (
+            <button onClick={() => setShowFull((s) => !s)} className="mt-2 text-sm text-mute underline-offset-2 hover:underline">
+              {showFull ? 'Hide full menu' : earlierMeal ? `Full menu · ${rest.length} more new` : `Full menu · ${rest.length} more`}
+            </button>
+          )}
+          {showFull && <p className="mt-2 text-sm leading-relaxed text-mute">{rest.map((r) => r.name).join(' · ')}</p>}
+
+          {userId && (
+            <CheckInPanel
+              userId={userId}
+              hallId={hallId}
+              hall={name}
+              meal={meal}
+              date={date}
+              dishes={highlighted.filter((r) => r.dish_id)}
+              checkIn={checkIn}
+            />
+          )}
+        </div>
       )}
-      {showFull && <p className="mt-2 text-sm leading-relaxed text-mute">{rest.map((r) => r.name).join(' · ')}</p>}
     </section>
+  );
+}
+
+/** "I ate here": one check-in per meal, with the featured dishes the user had. Feeds Stats and XP. */
+function CheckInPanel({
+  userId,
+  hallId,
+  hall,
+  meal,
+  date,
+  dishes,
+  checkIn,
+}: {
+  userId: string;
+  hallId: string;
+  hall: string;
+  meal: string;
+  date: string;
+  dishes: MenuRow[];
+  checkIn?: CheckIn;
+}) {
+  const save = useCheckIn(userId);
+  const undo = useUndoCheckIn(userId);
+  const ateHere = checkIn?.hall_id === hallId;
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+
+  const start = () => {
+    setPicked(new Set(ateHere ? checkIn.dish_ids : []));
+    setEditing(true);
+  };
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const submit = () =>
+    save.mutate({ hallId, meal, dishIds: [...picked] }, { onSuccess: () => setEditing(false) });
+
+  if (!editing) {
+    return ateHere ? (
+      <div className="mt-4 flex items-center gap-2 rounded-xl bg-gold/10 px-3 py-2 text-sm">
+        <span className="flex-1 text-gold">
+          ✓ You ate here for {meal}
+          {checkIn.dish_ids.length > 0 && ` · ${checkIn.dish_ids.length} dish${checkIn.dish_ids.length > 1 ? 'es' : ''}`}
+        </span>
+        <button onClick={start} className="text-mute underline-offset-2 hover:underline">
+          Edit
+        </button>
+        <button
+          onClick={() => undo.mutate({ date, meal })}
+          disabled={undo.isPending}
+          className="text-mute underline-offset-2 hover:underline"
+        >
+          Undo
+        </button>
+      </div>
+    ) : (
+      <button
+        onClick={start}
+        className="mt-4 w-full rounded-xl border border-line py-2 text-sm font-medium text-white hover:border-terp"
+      >
+        🍽️ I ate here{checkIn ? ' instead' : ''}
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-4 rounded-xl border border-line p-3">
+      <p className="text-sm font-semibold">
+        What did you have at {hall}? <span className="font-normal text-mute">(optional)</span>
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {dishes.map((r) => (
+          <button
+            key={r.dish_id}
+            onClick={() => toggle(r.dish_id!)}
+            className={`rounded-full border px-3 py-1 text-sm ${
+              picked.has(r.dish_id!) ? 'border-terp bg-terp/15 text-white' : 'border-line text-mute'
+            }`}
+          >
+            {titleOf(r)}
+          </button>
+        ))}
+      </div>
+      {save.error && <p className="mt-2 text-sm text-terp">{(save.error as Error).message}</p>}
+      <div className="mt-3 flex gap-2">
+        <button
+          onClick={submit}
+          disabled={save.isPending}
+          className="flex-1 rounded-lg bg-terp py-2 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {save.isPending ? 'Saving…' : 'Check in'}
+        </button>
+        <button onClick={() => setEditing(false)} className="rounded-lg border border-line px-4 py-2 text-sm text-mute">
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }
 
 const NUDGE_KEY = 'terpseat-digest-nudge-dismissed';
 
-/** One-time card pointing to the morning heads-up setting in Me. */
+/** One-time card pointing to the morning heads-up setting in Settings. */
 function DigestNudge() {
   const [subscribed] = usePushSubscribed();
   const [dismissed, setDismissed] = useState(() => {

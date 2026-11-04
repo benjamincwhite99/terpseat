@@ -8,6 +8,8 @@ import { Me } from './pages/Me';
 // Loaded on first visit to keep the Today screen's JS small (Swipe pulls in the
 // animation library; Admin and the text pages are rarely opened).
 const Swipe = lazy(() => import('./pages/Swipe').then((m) => ({ default: m.Swipe })));
+const Social = lazy(() => import('./pages/Social').then((m) => ({ default: m.Social })));
+const Stats = lazy(() => import('./pages/Stats').then((m) => ({ default: m.Stats })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 const Credits = lazy(() => import('./pages/Credits').then((m) => ({ default: m.Credits })));
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
@@ -22,7 +24,9 @@ export function App() {
   const tabs: { to: Route; label: string; icon: ReactNode }[] = [
     { to: '/', label: 'Today', icon: <TodayIcon /> },
     { to: '/swipe', label: 'Swipe', icon: <SwipeIcon /> },
-    { to: '/me', label: 'Me', icon: <MeIcon /> },
+    { to: '/social', label: 'Social', icon: <SocialIcon /> },
+    { to: '/stats', label: 'Stats', icon: <StatsIcon /> },
+    { to: '/me', label: 'Settings', icon: <SettingsIcon /> },
   ];
   if (profile.data?.is_admin) tabs.push({ to: '/admin', label: 'Review', icon: <ReviewIcon /> });
 
@@ -32,6 +36,10 @@ export function App() {
         <Suspense fallback={null}>
           {loading ? null : route === '/swipe' ? (
             <Swipe userId={userId} profile={profile.data} />
+          ) : route === '/social' ? (
+            <Social userId={userId} isAdmin={!!profile.data?.is_admin} />
+          ) : route === '/stats' ? (
+            <Stats userId={userId} />
           ) : route === '/me' ? (
             <Me session={session} profile={profile.data} />
           ) : route === '/admin' ? (
@@ -54,7 +62,7 @@ export function App() {
             <button
               key={t.to}
               onClick={() => navigate(t.to)}
-              className={`flex flex-1 flex-col items-center gap-0.5 pt-2 text-xs ${
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] ${
                 route === t.to ? 'text-terp' : 'text-mute'
               }`}
             >
@@ -92,10 +100,20 @@ const SwipeIcon = () => (
     <path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10z" />
   </Svg>
 );
-const MeIcon = () => (
+const SocialIcon = () => (
   <Svg>
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 21a8 8 0 0 1 16 0" />
+    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z" />
+  </Svg>
+);
+const StatsIcon = () => (
+  <Svg>
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </Svg>
+);
+const SettingsIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
   </Svg>
 );
 const ReviewIcon = () => (
