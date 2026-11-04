@@ -21,6 +21,7 @@ import { DishImage } from '../components/DishImage';
 import { todayISO, useCurated, useMenu, useSwipes, type Profile } from '../lib/data';
 import { cap, defaultMeal, prettyDate } from '../lib/format';
 import { navigate } from '../lib/router';
+import { pushSupport, usePushSubscribed } from '../lib/push';
 
 const EMPTY: SwipeMap = new Map();
 
@@ -78,6 +79,8 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
       )}
 
       {rows.length > 0 && signedIn && likedCount > 0 && <FavoritesToday favorites={favorites} meal={currentMeal} />}
+
+      {signedIn && likedCount > 0 && <DigestNudge />}
 
       {signedIn && unrated > 0 && (
         <button
@@ -378,5 +381,46 @@ function HallSection({
       )}
       {showFull && <p className="mt-2 text-sm leading-relaxed text-mute">{rest.map((r) => r.name).join(' · ')}</p>}
     </section>
+  );
+}
+
+const NUDGE_KEY = 'terpseat-digest-nudge-dismissed';
+
+/** One-time card pointing to the morning heads-up setting in Me. */
+function DigestNudge() {
+  const [subscribed] = usePushSubscribed();
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(NUDGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const support = pushSupport();
+  // Only once we know this browser isn't subscribed yet.
+  if (dismissed || subscribed !== false || support === 'unsupported' || support === 'denied') return null;
+
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      localStorage.setItem(NUDGE_KEY, '1');
+    } catch {
+      /* private mode: the card just comes back next visit */
+    }
+  };
+
+  return (
+    <div className="mb-6 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3">
+      <span className="text-2xl" aria-hidden>
+        🔔
+      </span>
+      <button onClick={() => navigate('/me')} className="flex-1 text-left">
+        <span className="block text-sm font-semibold">Get a heads-up when your favorites are served</span>
+        <span className="block text-xs text-mute">One morning notification, only on days that matter</span>
+      </button>
+      <button onClick={dismiss} aria-label="Dismiss" className="px-1 text-mute">
+        ✕
+      </button>
+    </div>
   );
 }

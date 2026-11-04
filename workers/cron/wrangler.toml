@@ -2,10 +2,10 @@ name = "terpseat-cron"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
 
-# UTC. Both DST candidates for 05:00 and 10:00 America/New_York;
-# the handler checks the local hour and ignores the off-season one.
+# UTC, hourly 09–17 = 05:00–12:00 America/New_York in both DST seasons.
+# The handler checks the local hour: scrape at 05 and 10, digest every hour.
 [triggers]
-crons = ["0 9,10,14,15 * * *"]
+crons = ["0 9-17 * * *"]
 
 # One hall/date per message, so each page parse gets its own free-tier CPU budget.
 [[queues.producers]]
@@ -19,6 +19,18 @@ max_batch_timeout = 1
 max_retries = 3
 max_concurrency = 1   # be polite to nutrition.umd.edu
 
+# Morning digest pushes. Separate from scraping so they aren't throttled to 1.
+[[queues.producers]]
+binding = "PUSH_QUEUE"
+queue = "terpseat-push"
+
+[[queues.consumers]]
+queue = "terpseat-push"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 3
+max_concurrency = 10
+
 [vars]
 LOOKAHEAD_DAYS = "7"
 
@@ -26,5 +38,6 @@ LOOKAHEAD_DAYS = "7"
 enabled = true
 
 # Secrets (set with `npx wrangler secret put <NAME>`, or .dev.vars locally):
-#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, ALERT_WEBHOOK_URL (optional)
-# One-time: npx wrangler queues create terpseat-scrape
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, ALERT_WEBHOOK_URL (optional),
+#   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (generate with `npm run vapid`)
+# One-time: npx wrangler queues create terpseat-scrape && npx wrangler queues create terpseat-push

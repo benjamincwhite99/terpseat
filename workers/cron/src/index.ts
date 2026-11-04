@@ -11,16 +11,27 @@
  * and the handler gates on the local hour:
  *   05:00 local → today + next LOOKAHEAD_DAYS
  *   10:00 local → today only (menus change during the morning)
+ *   05:00–12:00 local, hourly → morning digest for users who picked that hour
  *
- * Manual: POST /run?job=scrape&days=0   Authorization: Bearer <CRON_SECRET>
+ * Digest: the `digest_jobs` RPC does the matching in SQL and marks users as
+ * sent; the cron formats each row and enqueues one push per subscription on
+ * the separate push queue (encryption is per message, so it fans out too).
+ *
+ * Manual (Authorization: Bearer <CRON_SECRET>):
+ *   POST /run?job=scrape&days=0
+ *   POST /run?job=digest&user=<uuid>[&force=1]   one user's digest now
  */
+import { buildPushPayload } from '@block65/webcrypto-web-push';
 import {
   addDays,
+  formatDigest,
   localDate,
   localHour,
   pushToSupabase,
   scrapeHallDay,
   umdAdapter,
+  type DigestDish,
+  type DigestMessage,
   type MenuSourceAdapter,
 } from '@terpseat/shared';
 
@@ -32,6 +43,13 @@ export interface ScrapeJob {
   isToday: boolean;
 }
 
+export interface PushJob {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  message: DigestMessage;
+}
+
 export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -39,8 +57,15 @@ export interface Env {
   /** Optional Discord/Slack-compatible webhook for scraper failures. */
   ALERT_WEBHOOK_URL?: string;
   LOOKAHEAD_DAYS?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
   SCRAPE_QUEUE: Queue<ScrapeJob>;
+  PUSH_QUEUE: Queue<PushJob>;
 }
+
+const PUSH_QUEUE_NAME = 'terpseat-push';
+const DIGEST_HOURS = [5, 6, 7, 8, 9, 10, 11, 12];
 
 const ADAPTERS: MenuSourceAdapter[] = [umdAdapter];
 const adapterFor = (slug: string) => ADAPTERS.find((a) => a.schoolSlug === slug);
@@ -59,11 +84,62 @@ function buildJobs(now: Date, days: number): ScrapeJob[] {
   return jobs;
 }
 
-async function enqueue(env: Env, jobs: ScrapeJob[]): Promise<void> {
+async function enqueue<T>(queue: Queue<T>, jobs: T[]): Promise<void> {
   // sendBatch accepts up to 100 messages per call.
   for (let i = 0; i < jobs.length; i += 100) {
-    await env.SCRAPE_QUEUE.sendBatch(jobs.slice(i, i + 100).map((body) => ({ body })));
+    await queue.sendBatch(jobs.slice(i, i + 100).map((body) => ({ body })));
   }
+}
+
+async function supabase(env: Env, path: string, init: { method: string; body?: unknown }): Promise<Response> {
+  const res = await fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${path}`, {
+    method: init.method,
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  if (!res.ok) throw new Error(`${init.method} ${path} failed (${res.status}): ${await res.text()}`);
+  return res;
+}
+
+interface DigestRow {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  dishes: DigestDish[];
+}
+
+/** Match users due at `hour` (marking them sent) and enqueue one push per subscription. */
+async function runDigest(env: Env, date: string, hour: number, userId?: string): Promise<number> {
+  const res = await supabase(env, 'rpc/digest_jobs', {
+    method: 'POST',
+    body: { p_date: date, p_hour: hour, p_user_id: userId ?? null },
+  });
+  const rows = (await res.json()) as DigestRow[];
+  const jobs = rows.map((r) => ({ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, message: formatDigest(r.dishes) }));
+  await enqueue(env.PUSH_QUEUE, jobs);
+  console.log(`digest ${date} ${hour}:00 → ${jobs.length} pushes`);
+  return jobs.length;
+}
+
+/** Returns false when the subscription is gone (404/410) and was deleted. */
+async function sendPush(env: Env, job: PushJob): Promise<boolean> {
+  const payload = await buildPushPayload(
+    // About four hours: a digest that arrives after lunch is pointless.
+    { data: JSON.stringify(job.message), options: { ttl: 4 * 60 * 60, urgency: 'normal', topic: 'digest' } },
+    { endpoint: job.endpoint, expirationTime: null, keys: { p256dh: job.p256dh, auth: job.auth } },
+    { subject: env.VAPID_SUBJECT ?? 'https://www.terpseat.com', publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY },
+  );
+  const res = await fetch(job.endpoint, payload);
+  if (res.status === 404 || res.status === 410) {
+    await supabase(env, `push_subscriptions?endpoint=eq.${encodeURIComponent(job.endpoint)}`, { method: 'DELETE' });
+    return false;
+  }
+  if (!res.ok) throw new Error(`push service ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return true;
 }
 
 async function alert(env: Env, text: string): Promise<void> {
@@ -87,12 +163,19 @@ export default {
     const now = new Date(event.scheduledTime);
     // All current schools share a timezone; revisit when adding a school elsewhere.
     const hour = localHour(now, umdAdapter.timezone);
-    if (hour === 5) await enqueue(env, buildJobs(now, lookahead(env)));
-    else if (hour === 10) await enqueue(env, buildJobs(now, 0));
+    if (hour === 5) await enqueue(env.SCRAPE_QUEUE, buildJobs(now, lookahead(env)));
+    else if (hour === 10) await enqueue(env.SCRAPE_QUEUE, buildJobs(now, 0));
+    // Today's menu is already in the DB from yesterday's lookahead scrape.
+    if (DIGEST_HOURS.includes(hour)) {
+      await runDigest(env, localDate(now, umdAdapter.timezone), hour).catch((e) =>
+        alert(env, `⚠️ TerpsEat digest ${hour}:00 failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }
   },
 
-  async queue(batch: MessageBatch<ScrapeJob>, env: Env): Promise<void> {
-    for (const msg of batch.messages) {
+  async queue(batch: MessageBatch<ScrapeJob | PushJob>, env: Env): Promise<void> {
+    if (batch.queue === PUSH_QUEUE_NAME) return handlePush(batch as MessageBatch<PushJob>, env);
+    for (const msg of (batch as MessageBatch<ScrapeJob>).messages) {
       const job = msg.body;
       const adapter = adapterFor(job.school);
       if (!adapter) {
@@ -131,11 +214,40 @@ export default {
       if (url.searchParams.get('job') === 'scrape') {
         const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 0) || 0, 0), 14);
         const jobs = buildJobs(new Date(), days);
-        await enqueue(env, jobs);
+        await enqueue(env.SCRAPE_QUEUE, jobs);
         return Response.json({ enqueued: jobs.length });
+      }
+      if (url.searchParams.get('job') === 'digest') {
+        // Always one user, so a test can't send everyone's digest early.
+        const user = url.searchParams.get('user') ?? '';
+        if (!/^[0-9a-f-]{36}$/i.test(user)) return new Response('user=<uuid> required', { status: 400 });
+        if (url.searchParams.get('force') === '1') {
+          await supabase(env, `profiles?user_id=eq.${user}`, { method: 'PATCH', body: { last_digest_on: null } });
+        }
+        const prof = await supabase(env, `profiles?user_id=eq.${user}&select=notify_hour`, { method: 'GET' });
+        const [p] = (await prof.json()) as { notify_hour: number }[];
+        if (!p) return new Response('unknown user', { status: 404 });
+        const sent = await runDigest(env, localDate(new Date(), umdAdapter.timezone), p.notify_hour, user);
+        return Response.json({ enqueued: sent });
       }
       return new Response('unknown job', { status: 400 });
     }
     return new Response('not found', { status: 404 });
   },
-} satisfies ExportedHandler<Env, ScrapeJob>;
+} satisfies ExportedHandler<Env, ScrapeJob | PushJob>;
+
+async function handlePush(batch: MessageBatch<PushJob>, env: Env): Promise<void> {
+  for (const msg of batch.messages) {
+    const host = new URL(msg.body.endpoint).host;
+    try {
+      const alive = await sendPush(env, msg.body);
+      console.log(`push ${host}: ${alive ? 'sent' : 'gone, deleted'}`);
+      msg.ack();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`push ${host} failed (attempt ${msg.attempts}): ${message}`);
+      if (msg.attempts >= 3) msg.ack();
+      else msg.retry({ delaySeconds: 120 });
+    }
+  }
+}

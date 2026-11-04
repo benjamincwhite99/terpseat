@@ -7,3 +7,4 @@ export { umdAdapter, parseUmdMenu } from './sources/umd';
 export * from './rank';
 export * from './emoji';
 export * from './photos';
+export * from './digest';

@@ -32,6 +32,8 @@ export default defineConfig({
       navigateFallback: '/index.html',
       // Menu data must be fresh; never serve Supabase responses from the SW cache.
       navigateFallbackDenylist: [/^\/auth/],
+      // Morning digest push + notification click handlers (public/push-sw.js).
+      importScripts: ['push-sw.js'],
       // Take over as soon as a new version installs; otherwise it sits "waiting"
       // until every tab/app window is closed and users stay on old builds.
       skipWaiting: true,

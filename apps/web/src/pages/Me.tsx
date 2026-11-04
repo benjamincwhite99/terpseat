@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { SignInCard } from '../components/SignInCard';
 import { useLikedDishes, useUnswipe, useUpdateProfile, type Profile } from '../lib/data';
 import { ALLERGENS, allergenLabel, DIETS } from '../lib/format';
 import { signOut } from '../lib/session';
 import { navigate } from '../lib/router';
+import { disablePush, enablePush, pushSupport, usePushSubscribed } from '../lib/push';
 
 export function Me({ session, profile }: { session: Session | null; profile?: Profile }) {
   if (!session) {
@@ -65,6 +67,8 @@ function Profile({ session, profile }: { session: Session; profile: Profile }) {
         </div>
       </section>
 
+      <DigestSettings userId={userId} profile={profile} />
+
       <section className="rounded-2xl border border-line bg-card p-5">
         <h2 className="mb-3 font-semibold">Your favorites {liked.data && <span className="text-mute">({liked.data.length})</span>}</h2>
         {liked.data?.length === 0 && <p className="text-sm text-mute">Nothing yet — go swipe!</p>}
@@ -101,5 +105,83 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     >
       {children}
     </button>
+  );
+}
+
+const DIGEST_HOURS = [7, 8, 9, 10, 11];
+
+function DigestSettings({ userId, profile }: { userId: string; profile: Profile }) {
+  const update = useUpdateProfile(userId);
+  const support = pushSupport();
+  const [subscribed, setSubscribed] = usePushSubscribed();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const on = profile.notify_enabled && subscribed === true;
+
+  const toggle = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (on) {
+        await disablePush();
+        setSubscribed(false);
+        await update.mutateAsync({ notify_enabled: false });
+      } else {
+        await enablePush();
+        setSubscribed(true);
+        await update.mutateAsync({ notify_enabled: true });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section id="notifications" className="rounded-2xl border border-line bg-card p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Morning heads-up</h2>
+          <p className="text-xs text-mute">One notification on days your favorites are served.</p>
+        </div>
+        {support === 'ready' && subscribed !== undefined && (
+          <button
+            onClick={toggle}
+            disabled={busy}
+            role="switch"
+            aria-checked={on}
+            aria-label="Morning heads-up"
+            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? 'bg-terp' : 'bg-line'}`}
+          >
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${on ? 'left-6' : 'left-1'}`} />
+          </button>
+        )}
+      </div>
+
+      {support === 'needs-install' && (
+        <p className="mt-3 text-sm text-mute">
+          On iPhone, tap <b className="text-white">Share → Add to Home Screen</b>, then open TerpsEat from your home
+          screen to turn this on.
+        </p>
+      )}
+      {support === 'denied' && (
+        <p className="mt-3 text-sm text-mute">Notifications are blocked for this site. Allow them in your browser settings.</p>
+      )}
+      {support === 'unsupported' && (
+        <p className="mt-3 text-sm text-mute">This browser doesn’t support notifications.</p>
+      )}
+      {error && <p className="mt-3 text-sm text-terp">{error}</p>}
+
+      {on && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {DIGEST_HOURS.map((h) => (
+            <Chip key={h} on={profile.notify_hour === h} onClick={() => update.mutate({ notify_hour: h })}>
+              {h}am
+            </Chip>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
