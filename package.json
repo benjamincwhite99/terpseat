@@ -1,0 +1,23 @@
+{
+  "name": "terpseat",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "workers/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/shared && tsc -p workers/cron && tsc -p scripts",
+    "backfill": "tsx scripts/backfill.ts",
+    "scrape:print": "tsx scripts/print-menu.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261103.1",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.0.0"
+  }
+}

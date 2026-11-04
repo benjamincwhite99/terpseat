@@ -1,0 +1,30 @@
+name = "terpseat-cron"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+# UTC. Both DST candidates for 05:00 and 10:00 America/New_York;
+# the handler checks the local hour and ignores the off-season one.
+[triggers]
+crons = ["0 9,10,14,15 * * *"]
+
+# One hall/date per message, so each page parse gets its own free-tier CPU budget.
+[[queues.producers]]
+binding = "SCRAPE_QUEUE"
+queue = "terpseat-scrape"
+
+[[queues.consumers]]
+queue = "terpseat-scrape"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 3
+max_concurrency = 1   # be polite to nutrition.umd.edu
+
+[vars]
+LOOKAHEAD_DAYS = "7"
+
+[observability]
+enabled = true
+
+# Secrets (set with `npx wrangler secret put <NAME>`, or .dev.vars locally):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, ALERT_WEBHOOK_URL (optional)
+# One-time: npx wrangler queues create terpseat-scrape
