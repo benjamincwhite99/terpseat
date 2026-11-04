@@ -3,10 +3,12 @@ import {
   dedupeByDish,
   dishesToday,
   isHighlighted,
+  mealsLabel,
   passesFilters,
   popularity,
   rankRows,
   recommendHalls,
+  repeatsMeal,
   sortMeals,
   type MenuRow,
 } from '../src/rank';
@@ -87,10 +89,35 @@ describe('dishesToday', () => {
     const [mac, ...rest] = dishesToday(rows, none);
     expect(rest).toEqual([]);
     expect(mac!.name).toBe('Mac & Cheese');
-    expect(mac!.where.map((w) => `${w.hall} ${w.meal} ${w.version}`)).toEqual([
+    expect(mac!.where.map((w) => `${w.hall} ${w.meals.join('+')} ${w.version}`)).toEqual([
       'the Y lunch Buffalo Mac & Cheese',
       "251 North dinner Grandma's Mac",
     ]);
+  });
+
+  it('merges lunch and dinner of the same version at the same hall', () => {
+    const lunch = row({ name: 'Orange Chicken', hall_id: 'y', hall: 'the Y', meal: 'lunch' });
+    const rows = [
+      { ...lunch, meal: 'dinner' },
+      lunch,
+      row({ name: 'Orange Chicken', hall_id: '251', hall: '251 North', meal: 'dinner' }),
+    ];
+    const [d] = dishesToday(rows, none);
+    expect(d!.where.map((w) => `${w.hall} ${mealsLabel(w.meals)}`)).toEqual(['the Y Lunch & Dinner', '251 North Dinner']);
+  });
+});
+
+describe('repeats', () => {
+  it('dinner repeats lunch, or brunch on weekends', () => {
+    expect(repeatsMeal('dinner', ['breakfast', 'lunch', 'dinner'])).toBe('lunch');
+    expect(repeatsMeal('dinner', ['brunch', 'dinner'])).toBe('brunch');
+    expect(repeatsMeal('dinner', ['dinner'])).toBeUndefined();
+    expect(repeatsMeal('lunch', ['breakfast', 'lunch', 'dinner'])).toBeUndefined();
+  });
+  it('labels meal lists', () => {
+    expect(mealsLabel(['dinner', 'lunch'])).toBe('Lunch & Dinner');
+    expect(mealsLabel(['dinner', 'breakfast', 'lunch'])).toBe('Breakfast, Lunch & Dinner');
+    expect(mealsLabel(['dinner'])).toBe('Dinner');
   });
 });
 

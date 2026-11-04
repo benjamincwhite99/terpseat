@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { dishesToday } from '@terpseat/shared';
+import { dishesToday, mealsLabel } from '@terpseat/shared';
 import { SignInCard } from '../components/SignInCard';
 import { SwipeDeck } from '../components/SwipeDeck';
 import {
@@ -55,7 +55,7 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
           likes: d.likes,
           image_url: sample.image_url,
           image_credit: sample.image_credit,
-          where: [...new Set(d.where.map((w) => `${w.hall} ${w.meal}`))].join(', '),
+          where: [...new Set(d.where.map((w) => `${w.hall} ${mealsLabel(w.meals).toLowerCase()}`))].join(', '),
         };
       })
       .sort((a, b) => b.likes - a.likes);

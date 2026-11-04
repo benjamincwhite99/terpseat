@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react';
 import {
   dedupeByDish,
+  groupKey,
   dishesToday,
   isHighlighted,
+  mealsLabel,
   passesFilters,
   rankRows,
   recommendHalls,
+  repeatsMeal,
+  servedKey,
   sortMeals,
   tierOf,
   titleOf,
@@ -40,6 +44,12 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const [picked, setPicked] = useState<string>();
   const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
+  // Dinner mostly repeats lunch (or brunch), so hall lists only show what's new.
+  const earlierMeal = meal ? repeatsMeal(meal, meals) : undefined;
+  const earlier = useMemo(
+    () => new Set(rows.filter((r) => r.meal === earlierMeal).map(servedKey)),
+    [rows, earlierMeal],
+  );
   const halls = useMemo(
     () => recommendHalls(mealRows.filter((r) => isHighlighted(r, curated)), swipes, filters),
     [mealRows, swipes, curated, filters],
@@ -110,6 +120,9 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
               swipes={swipes}
               filters={filters}
               curated={curated}
+              meal={meal}
+              earlierMeal={earlierMeal}
+              earlier={earlier}
             />
           );
         })}
@@ -146,10 +159,10 @@ function FavoritesToday({ favorites, selectedMeal }: { favorites: DishToday[]; s
                 <ul className="mt-1 space-y-0.5">
                   {d.where.map((w) => (
                     <li
-                      key={`${w.hallId}-${w.meal}-${w.version}`}
-                      className={`text-xs ${w.meal === selectedMeal ? 'text-white' : 'text-mute'}`}
+                      key={`${w.hallId}-${w.version}`}
+                      className={`text-xs ${selectedMeal && w.meals.includes(selectedMeal) ? 'text-white' : 'text-mute'}`}
                     >
-                      <span className="font-medium">{w.hall}</span> · {cap(w.meal)}
+                      <span className="font-medium">{w.hall}</span> · {mealsLabel(w.meals)}
                       {w.version !== d.name && <span className="text-mute"> — {w.version}</span>}
                     </li>
                   ))}
@@ -250,25 +263,37 @@ function HallSection({
   swipes,
   filters,
   curated,
+  meal,
+  earlierMeal,
+  earlier,
 }: {
   name: string;
   rows: MenuRow[];
   swipes: SwipeMap;
   filters: Filters;
   curated: boolean;
+  meal: string;
+  /** The meal this one mostly repeats (dinner → lunch); only new items get listed. */
+  earlierMeal?: string;
+  /** servedKey()s of everything served at the earlier meal. */
+  earlier: ReadonlySet<string>;
 }) {
   const [showFull, setShowFull] = useState(false);
   const eligible = rows.filter((r) => passesFilters(r, filters));
-  const shown = rankRows(
+  const isNew = (r: MenuRow) => !earlierMeal || !earlier.has(servedKey(r));
+  // A dish is new if any of its versions here wasn't served at the earlier meal.
+  const newDishes = new Set(eligible.filter(isNew).map(groupKey));
+  const highlighted = rankRows(
     dedupeByDish(eligible.filter((r) => isHighlighted(r, curated) && tierOf(r, swipes) !== 'disliked')),
     swipes,
   );
-  const shownDishes = new Set(shown.map((r) => r.dish_id).filter(Boolean));
-  const shownFoods = new Set(shown.map((r) => r.food_id));
+  const shown = highlighted.filter((r) => newDishes.has(groupKey(r)));
+  const carried = highlighted.filter((r) => !newDishes.has(groupKey(r)));
+  const highlightedDishes = new Set(highlighted.map(groupKey));
   const rest = [
     ...new Map(
       eligible
-        .filter((r) => !shownFoods.has(r.food_id) && !(r.dish_id && shownDishes.has(r.dish_id)))
+        .filter((r) => isNew(r) && !highlightedDishes.has(groupKey(r)))
         .map((r) => [r.food_id, r]),
     ).values(),
   ];
@@ -280,7 +305,9 @@ function HallSection({
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
           {shown.map((r) => {
             const title = titleOf(r);
-            const versions = [...new Set(eligible.filter((e) => e.dish_id && e.dish_id === r.dish_id).map((e) => e.name))];
+            const versions = [
+              ...new Set(eligible.filter((e) => e.dish_id && e.dish_id === r.dish_id && isNew(e)).map((e) => e.name)),
+            ];
             const liked = tierOf(r, swipes) === 'liked';
             return (
               <li key={r.dish_id ?? r.food_id} className="flex items-center gap-3 px-4 py-3">
@@ -304,12 +331,28 @@ function HallSection({
           })}
         </ul>
       ) : (
-        <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-mute">Nothing featured here this meal.</p>
+        <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-mute">
+          {carried.length > 0 ? `Nothing new for ${meal}.` : 'Nothing featured here this meal.'}
+        </p>
+      )}
+      {carried.length > 0 && earlierMeal && (
+        <p className="mt-2 px-1 text-sm leading-relaxed text-mute">
+          <span className="font-medium">Also from {earlierMeal}:</span>{' '}
+          {carried.map((r, i) => (
+            <span key={groupKey(r)}>
+              {i > 0 && ' · '}
+              <span className={tierOf(r, swipes) === 'liked' ? 'text-white' : ''}>
+                {tierOf(r, swipes) === 'liked' && '❤️ '}
+                {titleOf(r)}
+              </span>
+            </span>
+          ))}
+        </p>
       )}
 
       {rest.length > 0 && (
         <button onClick={() => setShowFull((s) => !s)} className="mt-2 text-sm text-mute underline-offset-2 hover:underline">
-          {showFull ? 'Hide full menu' : `Full menu · ${rest.length} more`}
+          {showFull ? 'Hide full menu' : earlierMeal ? `Full menu · ${rest.length} more new` : `Full menu · ${rest.length} more`}
         </button>
       )}
       {showFull && <p className="mt-2 text-sm leading-relaxed text-mute">{rest.map((r) => r.name).join(' · ')}</p>}

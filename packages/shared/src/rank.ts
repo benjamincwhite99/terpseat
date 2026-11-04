@@ -152,13 +152,23 @@ export interface DishToday {
   category: string;
   imageUrl?: string | null;
   likes: number;
-  /** Every place it's served today, in meal order. */
-  where: { hall: string; hallId: string; meal: string; version: string }[];
+  /**
+   * Every hall/version it's served at today. Lunch and dinner mostly repeat,
+   * so one entry covers every meal that hall serves that version
+   * ("the Y · Lunch & Dinner").
+   */
+  where: { hall: string; hallId: string; meals: string[]; version: string }[];
+}
+
+/** "Lunch & Dinner", "Breakfast, Lunch & Dinner". */
+export function mealsLabel(meals: readonly string[]): string {
+  const names = sortMeals(meals).map((m) => m.charAt(0).toUpperCase() + m.slice(1));
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
 }
 
 /**
- * Collapse today's menu into dishes with every hall/meal/version they appear
- * at — "Mac & Cheese: the Y lunch (Buffalo Mac & Cheese), 251 North dinner".
+ * Collapse today's menu into dishes with every hall/version they appear at —
+ * "Mac & Cheese: the Y lunch & dinner (Buffalo Mac & Cheese), 251 North dinner".
  * Only grouped (featured) items that pass the user's filters are included.
  */
 export function dishesToday(rows: readonly MenuRow[], filters: Filters): DishToday[] {
@@ -173,15 +183,26 @@ export function dishesToday(rows: readonly MenuRow[], filters: Filters): DishTod
       likes: r.likes,
       where: [],
     };
-    if (!d.where.some((w) => w.hallId === r.hall_id && w.meal === r.meal && w.version === r.name)) {
-      d.where.push({ hall: r.hall, hallId: r.hall_id, meal: r.meal, version: r.name });
-    }
+    const w = d.where.find((w) => w.hallId === r.hall_id && w.version === r.name);
+    if (!w) d.where.push({ hall: r.hall, hallId: r.hall_id, meals: [r.meal], version: r.name });
+    else if (!w.meals.includes(r.meal)) w.meals = sortMeals([...w.meals, r.meal]);
     map.set(r.dish_id, d);
   }
+  const first = (meals: string[]) => MEAL_ORDER.indexOf(meals[0]!);
   for (const d of map.values()) {
-    d.where.sort(
-      (a, b) => MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal) || a.hall.localeCompare(b.hall),
-    );
+    d.where.sort((a, b) => first(a.meals) - first(b.meals) || a.hall.localeCompare(b.hall));
   }
   return [...map.values()];
 }
+
+/**
+ * The earlier meal a meal mostly repeats: dinner repeats lunch on weekdays and
+ * brunch on weekends (~70–90% of items carry over at UMD). Undefined if none.
+ */
+export function repeatsMeal(meal: string, mealsToday: readonly string[]): string | undefined {
+  if (meal !== 'dinner') return undefined;
+  return ['lunch', 'brunch'].find((m) => mealsToday.includes(m));
+}
+
+/** Identity of "this exact item at this hall", to ask whether it was served at an earlier meal. */
+export const servedKey = (r: Pick<MenuRow, 'hall_id' | 'food_id'>) => `${r.hall_id}:${r.food_id}`;
