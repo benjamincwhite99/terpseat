@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
+import { dishEmoji } from '@terpseat/shared';
 import type { DeckFood } from '../lib/data';
 import { CATEGORY_LABEL } from '../lib/format';
 
@@ -85,6 +86,14 @@ function Card({ card, behind, children }: { card: DeckFood; behind?: boolean; ch
       <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-terp/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-gold/10 blur-3xl" />
       {children}
+      <div className="flex flex-1 items-center justify-center">
+        <div className="relative">
+          <div className="absolute inset-0 scale-150 rounded-full bg-white/5 blur-2xl" />
+          <span className="relative block text-[7.5rem] leading-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" aria-hidden>
+            {dishEmoji(card.name, card.category)}
+          </span>
+        </div>
+      </div>
       <span className="mb-3 w-fit rounded-full bg-white/10 px-3 py-1 text-xs font-medium uppercase tracking-wide text-mute">
         {CATEGORY_LABEL[card.category] ?? card.category}
       </span>
