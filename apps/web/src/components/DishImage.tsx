@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { dishEmoji, sizedPhotoUrl } from '@terpseat/shared';
+import { dishEmoji } from '@terpseat/shared';
+import { photoSrc } from '../lib/photos';
 
 /** Stock photo when we have one, emoji otherwise (or if the photo fails to load). */
 export function DishImage({
@@ -21,7 +22,7 @@ export function DishImage({
   if (imageUrl && !failed) {
     return (
       <img
-        src={sizedPhotoUrl(imageUrl, width)}
+        src={photoSrc(imageUrl, width)}
         alt={name}
         loading="lazy"
         decoding="async"

@@ -34,6 +34,14 @@ export default defineConfig({
       navigateFallbackDenylist: [/^\/auth/],
       // Morning digest push + notification click handlers (public/push-sw.js).
       importScripts: ['push-sw.js'],
+      // Dish photos (public/photos) are content-addressed: cache on first view, never refetch.
+      runtimeCaching: [
+        {
+          urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/photos/'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'dish-photos', expiration: { maxEntries: 400 } },
+        },
+      ],
       // Take over as soon as a new version installs; otherwise it sits "waiting"
       // until every tab/app window is closed and users stay on old builds.
       skipWaiting: true,

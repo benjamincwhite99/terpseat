@@ -14,7 +14,8 @@
     "scrape:print": "tsx scripts/print-menu.ts",
     "categories": "tsx scripts/apply-categories.ts",
     "dishes": "tsx scripts/apply-dishes.ts",
-    "vapid": "tsx scripts/vapid-keys.ts"
+    "vapid": "tsx scripts/vapid-keys.ts",
+    "photos": "tsx scripts/sync-photos.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261103.1",

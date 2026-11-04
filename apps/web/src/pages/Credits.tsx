@@ -1,4 +1,5 @@
-import { creditLine, sizedPhotoUrl } from '@terpseat/shared';
+import { creditLine } from '@terpseat/shared';
+import { photoSrc } from '../lib/photos';
 import { usePhotoCredits } from '../lib/data';
 
 /** Attribution for every dish photo (required by CC BY / BY-SA). */
@@ -18,7 +19,7 @@ export function Credits() {
         {(credits.data ?? []).map((c) => (
           <li key={c.imageUrl} className="flex items-center gap-3 px-3 py-2">
             <img
-              src={sizedPhotoUrl(c.imageUrl, 120)}
+              src={photoSrc(c.imageUrl, 120)}
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
