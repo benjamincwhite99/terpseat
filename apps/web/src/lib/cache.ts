@@ -22,8 +22,17 @@ function storage(): Storage | undefined {
   }
 }
 
+// JSON drops Maps (they become {}), and the swipes query is a Map — tag and revive them.
+const MAP_TAG = '__terpseat_map__';
+export const serialize = (v: unknown) =>
+  JSON.stringify(v, (_k, x: unknown) => (x instanceof Map ? { [MAP_TAG]: [...x] } : x));
+export const deserialize = <T = unknown>(s: string): T =>
+  JSON.parse(s, (_k, x: unknown) =>
+    x && typeof x === 'object' && MAP_TAG in x ? new Map((x as Record<string, [unknown, unknown][]>)[MAP_TAG]) : x,
+  ) as T;
+
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
-  persister: createSyncStoragePersister({ storage: storage(), key: KEY, throttleTime: 1000 }),
+  persister: createSyncStoragePersister({ storage: storage(), key: KEY, throttleTime: 1000, serialize, deserialize }),
   maxAge: 24 * 60 * 60_000,
   // A new deploy can change data shapes; start fresh rather than render old ones.
   buster: import.meta.env.VITE_BUILD_ID ?? '',
