@@ -36,7 +36,7 @@ export interface IngestItem {
   rec_num: string | null;
   meal: string;
   station: string;
-  is_main: boolean;
+  category: import('./classify').FoodCategory;
   allergens: string[];
   diet_tags: string[];
 }

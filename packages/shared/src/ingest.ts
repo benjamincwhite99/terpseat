@@ -1,4 +1,4 @@
-import { isMainDish } from './classify';
+import { categorize } from './classify';
 import { displayName, foodKey } from './normalize';
 import type { IngestItem, MenuSourceAdapter, ScrapedItem } from './types';
 
@@ -15,7 +15,7 @@ export function toIngestItems(items: ScrapedItem[]): IngestItem[] {
       rec_num: it.recNum,
       meal: it.meal,
       station: it.station,
-      is_main: isMainDish(it.name, it.station),
+      category: categorize(it.name, it.station),
       allergens: it.allergens,
       diet_tags: it.dietTags,
     });

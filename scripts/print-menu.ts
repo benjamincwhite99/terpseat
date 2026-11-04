@@ -4,7 +4,7 @@
  *   npm run scrape:print -- ./path/to/page.html    (local file)
  */
 import { readFileSync } from 'node:fs';
-import { scrapeHallDay, toIngestItems, umdAdapter } from '@terpseat/shared';
+import { isSwipeable, scrapeHallDay, toIngestItems, umdAdapter } from '@terpseat/shared';
 
 const [arg1, arg2] = process.argv.slice(2);
 if (!arg1) {
@@ -19,7 +19,7 @@ const items = arg1.endsWith('.html')
 const ms = performance.now() - t0;
 
 const byMeal = new Map<string, Map<string, string[]>>();
-for (const it of items.filter((i) => i.is_main)) {
+for (const it of items.filter((i) => isSwipeable(i.category))) {
   const stations = byMeal.get(it.meal) ?? new Map<string, string[]>();
   const names = stations.get(it.station) ?? [];
   if (!names.includes(it.name)) names.push(it.name);
@@ -30,6 +30,6 @@ for (const [meal, stations] of byMeal) {
   console.log(`\n=== ${meal.toUpperCase()} ===`);
   for (const [station, names] of stations) console.log(`  ${station}: ${names.join(' · ')}`);
 }
-const mains = new Set(items.filter((i) => i.is_main).map((i) => i.key)).size;
+const mains = new Set(items.filter((i) => isSwipeable(i.category)).map((i) => i.key)).size;
 const all = new Set(items.map((i) => i.key)).size;
 console.log(`\n${items.length} lines, ${all} unique foods, ${mains} mains. Took ${ms.toFixed(1)}ms.`);

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/shared && tsc -p workers/cron && tsc -p scripts",
     "backfill": "tsx scripts/backfill.ts",
-    "scrape:print": "tsx scripts/print-menu.ts"
+    "scrape:print": "tsx scripts/print-menu.ts",
+    "categories": "tsx scripts/apply-categories.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261103.1",

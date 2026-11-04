@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseUmdMenu, umdAdapter } from '../src/sources/umd';
 import { toIngestItems } from '../src/ingest';
+import { isSwipeable } from '../src/classify';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');
 
@@ -37,7 +38,7 @@ describe('parseUmdMenu', () => {
   });
 
   it('cuts the noise down to a swipeable set of mains', () => {
-    const mains = toIngestItems(weekday).filter((i) => i.is_main);
+    const mains = toIngestItems(weekday).filter((i) => isSwipeable(i.category));
     const uniqueMains = new Set(mains.map((i) => i.key));
     const uniqueAll = new Set(toIngestItems(weekday).map((i) => i.key));
     expect(uniqueMains.size).toBeLessThan(uniqueAll.size * 0.6);
