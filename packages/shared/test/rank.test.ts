@@ -4,6 +4,7 @@ import { passesFilters, popularity, rankRows, recommendHalls, sortMeals, type Me
 const row = (o: Partial<MenuRow> & Pick<MenuRow, 'food_id' | 'name' | 'hall_id'>): MenuRow => ({
   category: 'entree',
   is_swipeable: true,
+  featured: true,
   allergens: [],
   diet_tags: [],
   hall: o.hall_id,
@@ -60,5 +61,20 @@ describe('helpers', () => {
   });
   it('requires every diet pref', () => {
     expect(passesFilters({ allergens: [], diet_tags: ['vegetarian'] }, { dietPrefs: ['vegan'], hiddenAllergens: [] })).toBe(false);
+  });
+});
+
+import { isHighlighted } from '../src/rank';
+describe('isHighlighted', () => {
+  const base = { food_id: 'x', is_swipeable: true, featured: false };
+  it('shows every swipeable dish before curation', () => {
+    expect(isHighlighted(base, new Map(), false)).toBe(true);
+  });
+  it('shows only featured dishes once curated', () => {
+    expect(isHighlighted(base, new Map(), true)).toBe(false);
+    expect(isHighlighted({ ...base, featured: true }, new Map(), true)).toBe(true);
+  });
+  it('always shows dishes the user liked', () => {
+    expect(isHighlighted(base, new Map([['x', true]]), true)).toBe(true);
   });
 });

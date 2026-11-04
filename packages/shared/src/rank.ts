@@ -8,6 +8,8 @@ export interface MenuRow {
   name: string;
   category: string;
   is_swipeable: boolean;
+  /** On the admin-curated allow-list. */
+  featured: boolean;
   allergens: string[];
   diet_tags: string[];
   hall_id: string;
@@ -105,4 +107,14 @@ export function recommendHalls(rows: readonly MenuRow[], swipes: SwipeMap, filte
     byHall.set(r.hall_id, pick);
   }
   return [...byHall.values()].sort((a, b) => b.score - a.score || a.hall.localeCompare(b.hall));
+}
+
+/**
+ * Does this dish belong on the front of the app (main Today list, swipe decks)?
+ * Once a school is curated, only admin-featured dishes do — plus anything the
+ * user already liked. Before curation, every swipeable dish does.
+ */
+export function isHighlighted(row: Pick<MenuRow, 'food_id' | 'is_swipeable' | 'featured'>, swipes: SwipeMap, curated: boolean): boolean {
+  if (swipes.get(row.food_id) === true) return true;
+  return curated ? row.featured : row.is_swipeable;
 }

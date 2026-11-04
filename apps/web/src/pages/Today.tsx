@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  isHighlighted,
   passesFilters,
   rankRows,
   recommendHalls,
@@ -9,7 +10,7 @@ import {
   type MenuRow,
   type SwipeMap,
 } from '@terpseat/shared';
-import { todayISO, useMenu, useSwipes, type Profile } from '../lib/data';
+import { todayISO, useCurated, useMenu, useSwipes, type Profile } from '../lib/data';
 import { cap, defaultMeal, prettyDate } from '../lib/format';
 import { navigate } from '../lib/router';
 
@@ -20,6 +21,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const date = todayISO();
   const menu = useMenu(date);
   const swipes = useSwipes(userId).data ?? EMPTY;
+  const curated = useCurated().data ?? false;
   const filters: Filters = {
     dietPrefs: profile?.diet_prefs ?? [],
     hiddenAllergens: profile?.hidden_allergens ?? [],
@@ -31,7 +33,10 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals);
 
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
-  const halls = useMemo(() => recommendHalls(mealRows, swipes, filters), [mealRows, swipes, filters.dietPrefs, filters.hiddenAllergens]);
+  const halls = useMemo(
+    () => recommendHalls(mealRows.filter((r) => isHighlighted(r, swipes, curated)), swipes, filters),
+    [mealRows, swipes, curated, filters.dietPrefs, filters.hiddenAllergens],
+  );
   const likedCount = [...swipes.values()].filter(Boolean).length;
   const best = halls[0];
 
@@ -110,7 +115,15 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
         const name = hallRows[0]?.hall ?? '';
         const pick = halls.find((h) => h.hallId === hallId);
         return (
-          <HallSection key={hallId} name={name} rows={hallRows} swipes={swipes} filters={filters} favorites={pick?.favorites.length ?? 0} />
+          <HallSection
+            key={hallId}
+            name={name}
+            rows={hallRows}
+            swipes={swipes}
+            filters={filters}
+            curated={curated}
+            favorites={pick?.favorites.length ?? 0}
+          />
         );
       })}
     </div>
@@ -122,23 +135,26 @@ function HallSection({
   rows,
   swipes,
   filters,
+  curated,
   favorites,
 }: {
   name: string;
   rows: MenuRow[];
   swipes: SwipeMap;
   filters: Filters;
+  curated: boolean;
   favorites: number;
 }) {
   const [showMore, setShowMore] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const unique = dedupe(rows.filter((r) => passesFilters(r, filters)));
-  const ranked = rankRows(unique.filter((r) => r.is_swipeable && tierOf(r.food_id, swipes) !== 'disliked'), swipes);
+  const front = (r: MenuRow) => isHighlighted(r, swipes, curated) && tierOf(r.food_id, swipes) !== 'disliked';
+  const ranked = rankRows(unique.filter(front), swipes);
   // Always show every favorite; otherwise cap the list so three halls fit on a phone.
   const likedN = ranked.filter((r) => tierOf(r.food_id, swipes) === 'liked').length;
   const limit = Math.max(TOP_N, likedN);
   const main = showAll ? ranked : ranked.slice(0, limit);
-  const extra = unique.filter((r) => !r.is_swipeable || tierOf(r.food_id, swipes) === 'disliked');
+  const extra = unique.filter((r) => !front(r));
   const hiddenByFilters = dedupe(rows).length - unique.length;
 
   return (
@@ -155,7 +171,11 @@ function HallSection({
         {main.map((r) => (
           <FoodRow key={r.food_id} row={r} tier={tierOf(r.food_id, swipes)} />
         ))}
-        {main.length === 0 && <li className="p-4 text-sm text-mute">Nothing matching your filters.</li>}
+        {main.length === 0 && (
+          <li className="p-4 text-sm text-mute">
+            {curated ? 'No highlights here this meal.' : 'Nothing matching your filters.'}
+          </li>
+        )}
         {ranked.length > limit && (
           <li>
             <button onClick={() => setShowAll((s) => !s)} className="w-full px-4 py-3 text-left text-sm font-medium text-terp">
@@ -166,7 +186,7 @@ function HallSection({
       </ul>
       {(extra.length > 0 || hiddenByFilters > 0) && (
         <button onClick={() => setShowMore((s) => !s)} className="mt-2 text-sm text-mute underline-offset-2 hover:underline">
-          {showMore ? 'Hide' : `+ ${extra.length} plain sides & passes`}
+          {showMore ? 'Hide full menu' : `Full menu · ${extra.length} more`}
           {hiddenByFilters > 0 && ` · ${hiddenByFilters} hidden by your filters`}
         </button>
       )}

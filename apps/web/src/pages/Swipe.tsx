@@ -4,6 +4,7 @@ import { SignInCard } from '../components/SignInCard';
 import { SwipeDeck } from '../components/SwipeDeck';
 import {
   todayISO,
+  useCurated,
   useMenu,
   useOnboardingDeck,
   useSwipe,
@@ -35,6 +36,7 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
   const swipe = useSwipe(userId);
   const updateProfile = useUpdateProfile(userId);
   const menu = useMenu(todayISO());
+  const curated = useCurated().data ?? false;
   const onboarding = !profile.onboarded_at;
   const [wantMore, setWantMore] = useState(false);
   const deckQuery = useOnboardingDeck(onboarding || wantMore);
@@ -45,12 +47,12 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
     const seen = new Set<string>();
     const out: DeckFood[] = [];
     for (const r of menu.data ?? []) {
-      if (!r.is_swipeable || seen.has(r.food_id) || !passesFilters(r, filters)) continue;
+      if (!r.is_swipeable || (curated && !r.featured) || seen.has(r.food_id) || !passesFilters(r, filters)) continue;
       seen.add(r.food_id);
       out.push({ ...r, where: `${r.hall} · ${r.meal}` });
     }
     return out.sort((a, b) => b.likes - a.likes);
-  }, [menu.data, profile.diet_prefs, profile.hidden_allergens]);
+  }, [menu.data, curated, profile.diet_prefs, profile.hidden_allergens]);
 
   const swiped = swipes.data;
   const source = onboarding || wantMore ? deckQuery.data ?? [] : daily;

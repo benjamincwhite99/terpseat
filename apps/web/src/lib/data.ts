@@ -168,3 +168,51 @@ export function useSetCategory() {
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['review-queue'], ctx.prev),
   });
 }
+
+/** True once the admin has featured at least one dish (allow-list is active). */
+export function useCurated() {
+  return useQuery({
+    queryKey: ['curated'],
+    staleTime: 10 * 60_000,
+    queryFn: async () => unwrap(await supabase.rpc('school_is_curated', { p_school: SCHOOL })) as boolean,
+  });
+}
+
+export interface CurateItem {
+  food_id: string;
+  name: string;
+  category: string;
+  featured: boolean;
+  days_served: number;
+  last_seen: string | null;
+  likes: number;
+}
+
+export function useCurateList(enabled: boolean) {
+  return useQuery({
+    queryKey: ['curate-list'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('admin_curate_list', { p_school: SCHOOL })) as CurateItem[],
+  });
+}
+
+export function useSetFeatured() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ foodIds, featured }: { foodIds: string[]; featured: boolean }) =>
+      unwrap(await supabase.rpc('set_food_featured', { p_food_ids: foodIds, p_value: featured })),
+    // Optimistic so tapping through hundreds of dishes feels instant.
+    onMutate: async ({ foodIds, featured }) => {
+      const prev = qc.getQueryData<CurateItem[]>(['curate-list']);
+      const ids = new Set(foodIds);
+      qc.setQueryData(['curate-list'], prev?.map((f) => (ids.has(f.food_id) ? { ...f, featured } : f)));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['curate-list'], ctx.prev),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['curated'] });
+      qc.invalidateQueries({ queryKey: ['menu'] });
+      qc.invalidateQueries({ queryKey: ['onboarding-deck'] });
+    },
+  });
+}
