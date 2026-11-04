@@ -131,6 +131,13 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
             />
           );
         })}
+
+      <p className="pb-2 pt-4 text-center text-xs text-mute">
+        Photos are representative, not UMD's actual food ·{' '}
+        <button className="underline" onClick={() => navigate('/credits')}>
+          Photo credits
+        </button>
+      </p>
     </div>
   );
 }

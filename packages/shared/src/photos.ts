@@ -37,6 +37,9 @@ export function photoQuery(name: string): string {
   return words.slice(-3).join(' ') || displayName(name);
 }
 
+/** Thumbnail widths Wikimedia Commons will render (others return HTTP 400). */
+const WIKI_WIDTHS = [120, 250, 330, 500, 960, 1280];
+
 /** Ask the image host for a phone-sized copy instead of the full original. */
 export function sizedPhotoUrl(url: string, width = 640): string {
   // Flickr: size suffix before .jpg (_n = 320px, _z = 640px, _c = 800px). https://www.flickr.com/services/api/misc.urls.html
@@ -44,13 +47,33 @@ export function sizedPhotoUrl(url: string, width = 640): string {
   if (flickr) return `${flickr[1]}_${width <= 320 ? 'n' : width <= 640 ? 'z' : 'c'}.jpg`;
   // Wikimedia Commons: /commons/a/ab/File.jpg → /commons/thumb/a/ab/File.jpg/640px-File.jpg
   const wiki = /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/([0-9a-f])\/([0-9a-f]{2})\/([^/]+)$/i.exec(url);
-  if (wiki) return `${wiki[1]}/thumb/${wiki[2]}/${wiki[3]}/${wiki[4]}/${width}px-${wiki[4]}`;
+  if (wiki) {
+    // Commons only renders standard thumbnail widths; anything else is a 400.
+    const w = WIKI_WIDTHS.find((s) => s >= width) ?? WIKI_WIDTHS.at(-1)!;
+    return `${wiki[1]}/thumb/${wiki[2]}/${wiki[3]}/${wiki[4]}/${w}px-${wiki[4]}`;
+  }
+  // Unsplash (imgix) and Pexels resize via query params.
+  const u = /^https:\/\/images\.(unsplash|pexels)\.com\//.exec(url);
+  if (u) {
+    const out = new URL(url);
+    out.searchParams.set('w', String(width));
+    if (u[1] === 'unsplash') {
+      out.searchParams.set('auto', 'format');
+      out.searchParams.set('fit', 'crop');
+      out.searchParams.set('q', '75');
+    } else {
+      out.searchParams.set('auto', 'compress');
+      out.searchParams.set('cs', 'tinysrgb');
+    }
+    return out.toString();
+  }
   return url;
 }
 
 export function creditLine(c: PhotoCredit | null | undefined): string {
   if (!c) return '';
   const lic = c.license ? `CC ${c.license.toUpperCase()}${c.license_version ? ` ${c.license_version}` : ''}` : '';
-  const lic2 = c.license === 'cc0' ? 'CC0' : c.license === 'pdm' ? 'Public domain' : lic;
+  const named: Record<string, string> = { cc0: 'CC0', pdm: 'Public domain', unsplash: 'Unsplash', pexels: 'Pexels' };
+  const lic2 = (c.license && named[c.license]) ?? lic;
   return [c.creator && `Photo: ${c.creator}`, lic2].filter(Boolean).join(' · ');
 }

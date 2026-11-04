@@ -268,3 +268,32 @@ export function useRenameDish() {
     onSettled: () => invalidateDishData(qc),
   });
 }
+
+export interface PhotoCreditRow {
+  imageUrl: string;
+  dish: string;
+  credit: PhotoCredit | null;
+}
+
+/** Every photo the app shows, once each, with its attribution (CC BY/BY-SA require it). */
+export function usePhotoCredits() {
+  return useQuery({
+    queryKey: ['photo-credits'],
+    staleTime: 60 * 60_000,
+    queryFn: async () => {
+      const rows = unwrap(
+        await supabase
+          .from('foods')
+          .select('name, image_url, image_credit, dishes(name), schools!inner(slug)')
+          .eq('schools.slug', SCHOOL)
+          .not('image_url', 'is', null)
+          .limit(1000),
+      ) as unknown as { name: string; image_url: string; image_credit: PhotoCredit | null; dishes: { name: string } | null }[];
+      const byUrl = new Map<string, PhotoCreditRow>();
+      for (const r of rows) {
+        if (!byUrl.has(r.image_url)) byUrl.set(r.image_url, { imageUrl: r.image_url, dish: r.dishes?.name ?? r.name, credit: r.image_credit });
+      }
+      return [...byUrl.values()].sort((a, b) => a.dish.localeCompare(b.dish));
+    },
+  });
+}

@@ -6,6 +6,7 @@ import { Today } from './pages/Today';
 import { Swipe } from './pages/Swipe';
 import { Me } from './pages/Me';
 import { Admin } from './pages/Admin';
+import { Credits } from './pages/Credits';
 import { Privacy, Terms } from './pages/Legal';
 
 export function App() {
@@ -32,6 +33,8 @@ export function App() {
           <Admin isAdmin={!!profile.data?.is_admin} />
         ) : route === '/privacy' ? (
           <Privacy />
+        ) : route === '/credits' ? (
+          <Credits />
         ) : route === '/terms' ? (
           <Terms />
         ) : (

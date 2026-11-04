@@ -84,6 +84,15 @@ export function Terms() {
         Use the app for personal, non-commercial purposes. Don't abuse it (for example by automating swipes to
         manipulate popularity counts). We may suspend accounts that do.
       </p>
+      <H>Photos</H>
+      <p>
+        Dish photos are representative stock images from Wikimedia Commons used under their free licenses, not photos
+        of UMD's actual food. See{' '}
+        <a className="text-terp underline" href="/credits">
+          photo credits
+        </a>
+        .
+      </p>
       <H>No warranty</H>
       <p>
         TerpsEat is provided “as is” without warranties of any kind. To the extent allowed by law, we aren't liable for

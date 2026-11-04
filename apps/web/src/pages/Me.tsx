@@ -86,6 +86,7 @@ function Profile({ session, profile }: { session: Session; profile: Profile }) {
       <footer className="flex justify-center gap-4 pb-4 text-xs text-mute">
         <button onClick={() => navigate('/privacy')}>Privacy</button>
         <button onClick={() => navigate('/terms')}>Terms</button>
+        <button onClick={() => navigate('/credits')}>Photo credits</button>
         <a href="mailto:benjamincwhite99@gmail.com">Contact</a>
       </footer>
     </div>
