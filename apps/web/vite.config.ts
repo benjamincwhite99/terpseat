@@ -39,7 +39,12 @@ export default defineConfig({
         {
           urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/photos/'),
           handler: 'CacheFirst',
-          options: { cacheName: 'dish-photos', expiration: { maxEntries: 400 } },
+          options: {
+            cacheName: 'dish-photos',
+            expiration: { maxEntries: 400 },
+            // A missing photo gets the SPA's index.html with a 200; never cache that as a photo.
+            cacheableResponse: { statuses: [200], headers: { 'content-type': 'image/webp' } },
+          },
         },
       ],
       // Take over as soon as a new version installs; otherwise it sits "waiting"
