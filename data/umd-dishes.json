@@ -1,0 +1,76 @@
+{
+  "_comment": "Groups of featured UMD menu items that students think of as one dish. Keys are dish names shown in the app; values are member menu-item names (matched by foodKey). Featured items not listed here become their own dish. Applied by scripts/apply-dishes.ts; adjust later in Admin → Curate.",
+  "Burger": [
+    "Beef Burger", "All American Cheeseburger", "Cheeseburger with American Cheese", "Cheeseburger GF",
+    "The Royale Burger with Cheese"
+  ],
+  "Black Bean Burger": ["Black Bean Burger", "Black Bean Chipotle Burger"],
+  "Chicken Burger": ["Fresh Chicken Burger"],
+  "Cheese Pizza": ["Cheese Pizza"],
+  "Specialty Pizza": [
+    "Buffalo Chicken Pizza", "Korean Chicken Bolgogi Pizza", "Pan Cheeseburger Pizza",
+    "Pan Crust Buffalo Shrimp Pizza", "Penne Alfredo Pizza"
+  ],
+  "Mongolian Grill": ["Asian Beef Mongolian Grill", "Asian Chicken Mongolian Grill", "Asian Shrimp Mongolian Grill"],
+  "Orange Chicken": ["Sweet & Sour Orange Chicken", "Orange Tempura Chicken"],
+  "Teriyaki Chicken": ["Teriyaki Chicken", "Grilled Teriyaki Chicken", "Grilled Chicken Teryaki Thigh"],
+  "Kung Pao / Szechuan Chicken": ["Kung pao chicken", "Szechuan Chicken"],
+  "Grilled Chicken": [
+    "Grilled Chicken", "Grilled Chicken Breast", "Grilled Blackened Chicken Thigh", "Blackened Chicken",
+    "Grilled Chipotle Lime Chicken", "Tequila Lime Chicken", "Grilled Southwestern Chipotle Pesto Chicken Thigh",
+    "Garlic Ancho Chili Grilled Chicken", "Adobo Grilled Chicken w/ Cilantro Crema"
+  ],
+  "BBQ Chicken": ["BBQ Chicken", "Smoke House Chicken"],
+  "Jerk Chicken": ["Jerk Chicken", "Grilled Jerk Chicken"],
+  "Rotisserie Chicken": ["Rotisserie Lemon Pepper Chicken"],
+  "Fried Chicken": [
+    "Fried Chicken Drumsticks", "Georgia Gold Fried Chicken Legs", "Nashville Hot Fried Chicken", "Cajun Chicken Drumsticks"
+  ],
+  "Buffalo Chicken": ["Grilled Buffalo Chicken", "Vegan Breaded Buffalo Chicken Strips"],
+  "Chicken Cutlet": ["Breaded Chicken Cutlet"],
+  "Wraps": ["Buffalo Chicken Cheddar Wrap w/ Ranch, Lettuce & Tomato", "Crunchy Asian Chicken Salad Wrap", "Mediterranean Vegetable Wrap"],
+  "Quesadilla": [
+    "Cheese Quesadilla", "BBQ Pulled Pork Quesadilla", "Cheese Burger Quesadilla", "Vegan Buffalo Chicken Black Bean Quesadilla"
+  ],
+  "Al Pastor Tacos": ["Al Pastor Pork Street Taco", "Pork Al Pastor"],
+  "Enchiladas": ["Beef Enchilada Casserole", "Southwest Chikcen Enchilada Bake"],
+  "Cheesesteak": ["Chicken Philly Steak", "Halal BEEF CHEESE STEAK"],
+  "Breakfast Sandwich": [
+    "Bacon Egg Cheese Breakfast Bagel Sandwich", "Cheese Bacon Breakfast Bagel Sandwich",
+    "Cheese Turkey Sausage Breakfast Bagel Sandwich", "Turkey Bacon Egg Cheese Breakfast Bagel Sandwich",
+    "Egg Cheese Breakfast Croissant", "Egg Cheese Breakfast Wrap", "SAUSAGE, EGG AND CHEESE BISCUIT"
+  ],
+  "Pancakes": ["Pancakes Plain", "Pancakes Blueberry", "Pancakes Chocolate Chips"],
+  "French Toast": ["French Toast", "Vegan French Toast", "French Toast Sticks", "Banana Chocolate Chip French Toast Casserole"],
+  "Hash Browns": ["Hash Browns Rounds", "Shoestring Potato Hashbrowns"],
+  "Mac & Cheese": [
+    "Buffalo Mac & Cheese", "Cheddar Macaroni and Cheese", "Grandma's Baked Macaroni and Cheese",
+    "Roasted Red Pepper White Cheddar Mac and Cheese"
+  ],
+  "Fries": ["French Fries", "Seasoned Crinkle Cut Fries", "Sweet Potato French Fries"],
+  "Mashed Potatoes": ["Chef's Fresh Mashed Potatoes", "Fresh Vegan Basil Cheddar Mashed Potatoes"],
+  "Roasted Potatoes": ["Roasted Parmesan Yukon Gold Potatoes", "Bombay Potatoes", "Garlic Lentils Rosemary Roasted Potatoes"],
+  "Alfredo Pasta": [
+    "Blackened Chicken Alfredo Pasta", "Southwestern Chipotle Pesto Broccoli Bow Tie Alfredo", "Baked Alfredo Pesto Shells"
+  ],
+  "Tortellini": ["Tortellini with Artichoke Cream Sauce", "Tortelini w/ Spinach, Red Onion & Alfredo Sauce"],
+  "Shrimp Pasta": ["Cajun Shrimp and Pasta", "Cavatappi w/ Shrimp Basil Pesto Cream Sauce"],
+  "Baked Pasta": [
+    "Baked Penne Marinara", "Baked Four Cheese Spaghetti", "Pasta al Forna Bolognese",
+    "Roasted Red Pepper,Portobello, Penne & Pecorino Cheese", "Spaghetti with Creamy Broccoli Pesto",
+    "Gnocchi w/ Mushroom & Spinach", "Cheese Ravioli with Carbonara Sauce"
+  ],
+  "Chicken Soup": ["Buffalo Style Chicken Soup", "Chicken Tortilla Soup"],
+  "Tempura Veggies": ["Sweet Chili Tempura Butternut Squash", "Sweet Sour Tempura Green Beans"],
+  "Shrimp Pad Thai": ["Shrimp pad Thai Noodlr"],
+  "Chicken Fried Rice": ["Chicken Teryaki Fried Rice"],
+  "Japchae": ["Japchae Korean Glass Noodle Stir Fry"],
+  "Brisket Grilled Cheese": ["House Smoked Brisket Grilled Cheese"],
+  "Eggplant Parmesan": ["Breaded Eggplant Parmesan Casserole"],
+  "Jamaican Beef Patties": ["Halal Jamaican Beef Patties"],
+  "Veggie Melt": ["Mediterranian Vegetable Melt"],
+  "Moo Goo Gai Pan": ["Moo Goo Gai Pan Chicken"],
+  "Pulled Pork": ["Shredded Smoked Pork Shoulder"],
+  "Sloppy Joe": ["Sloppy Joe With Calabrian Chile & Charred Callion Crema"],
+  "Kettle Chips": ["Old Bay Kettle Potato Chip"]
+}

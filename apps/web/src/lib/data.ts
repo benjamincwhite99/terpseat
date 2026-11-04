@@ -15,8 +15,9 @@ export interface Profile {
   is_admin: boolean;
 }
 
+/** A swipe card: one dish (which may cover several menu items). */
 export interface DeckFood {
-  food_id: string;
+  dish_id: string;
   name: string;
   category: string;
   allergens: string[];
@@ -67,17 +68,17 @@ export function useUpdateProfile(userId: string | undefined) {
   });
 }
 
-/** All of the user's swipes as food_id → liked. */
+/** All of the user's swipes as dish_id → liked. */
 export function useSwipes(userId: string | undefined) {
   return useQuery({
     queryKey: ['swipes', userId],
     enabled: !!userId,
     queryFn: async () => {
-      const rows = unwrap(await supabase.from('swipes').select('food_id, liked').limit(5000)) as {
-        food_id: string;
+      const rows = unwrap(await supabase.from('dish_swipes').select('dish_id, liked').limit(5000)) as {
+        dish_id: string;
         liked: boolean;
       }[];
-      return new Map(rows.map((r) => [r.food_id, r.liked]));
+      return new Map(rows.map((r) => [r.dish_id, r.liked]));
     },
   });
 }
@@ -85,18 +86,18 @@ export function useSwipes(userId: string | undefined) {
 export function useSwipe(userId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ foodId, liked }: { foodId: string; liked: boolean }) =>
+    mutationFn: async ({ dishId, liked }: { dishId: string; liked: boolean }) =>
       unwrap(
         await supabase
-          .from('swipes')
-          .upsert({ user_id: userId!, food_id: foodId, liked }, { onConflict: 'user_id,food_id' }),
+          .from('dish_swipes')
+          .upsert({ user_id: userId!, dish_id: dishId, liked }, { onConflict: 'user_id,dish_id' }),
       ),
     // Optimistic: the deck and Today screen update instantly.
-    onMutate: async ({ foodId, liked }) => {
+    onMutate: async ({ dishId, liked }) => {
       await qc.cancelQueries({ queryKey: ['swipes', userId] });
       const prev = qc.getQueryData<Map<string, boolean>>(['swipes', userId]);
       const next = new Map(prev ?? []);
-      next.set(foodId, liked);
+      next.set(dishId, liked);
       qc.setQueryData(['swipes', userId], next);
       return { prev };
     },
@@ -107,8 +108,8 @@ export function useSwipe(userId: string | undefined) {
 export function useUnswipe(userId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (foodId: string) =>
-      unwrap(await supabase.from('swipes').delete().eq('user_id', userId!).eq('food_id', foodId)),
+    mutationFn: async (dishId: string) =>
+      unwrap(await supabase.from('dish_swipes').delete().eq('user_id', userId!).eq('dish_id', dishId)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['swipes', userId] }),
   });
 }
@@ -123,20 +124,20 @@ export function useOnboardingDeck(enabled: boolean) {
   });
 }
 
-/** Names for the user's liked foods (profile page). */
-export function useLikedFoods(userId: string | undefined) {
+/** The user's liked dishes (profile page). */
+export function useLikedDishes(userId: string | undefined) {
   return useQuery({
-    queryKey: ['liked-foods', userId],
+    queryKey: ['liked-dishes', userId],
     enabled: !!userId,
     queryFn: async () =>
       unwrap(
         await supabase
-          .from('swipes')
-          .select('food_id, liked, foods(name, category)')
+          .from('dish_swipes')
+          .select('dish_id, dishes(name)')
           .eq('liked', true)
           .order('updated_at', { ascending: false })
           .limit(500),
-      ) as unknown as { food_id: string; foods: { name: string; category: string } }[],
+      ) as unknown as { dish_id: string; dishes: { name: string } }[],
   });
 }
 
@@ -185,6 +186,8 @@ export interface CurateItem {
   name: string;
   category: string;
   featured: boolean;
+  dish_id: string | null;
+  dish_name: string | null;
   image_url: string | null;
   days_served: number;
   last_seen: string | null;
@@ -235,5 +238,33 @@ export function useSetPhoto() {
       qc.invalidateQueries({ queryKey: ['menu'] });
       qc.invalidateQueries({ queryKey: ['onboarding-deck'] });
     },
+  });
+}
+
+const invalidateDishData = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ['curate-list'] });
+  qc.invalidateQueries({ queryKey: ['curated'] });
+  qc.invalidateQueries({ queryKey: ['menu'] });
+  qc.invalidateQueries({ queryKey: ['onboarding-deck'] });
+};
+
+/** Move a menu item into an existing dish, or into a brand-new dish by name. */
+export function useSetFoodDish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ foodId, dishId, newName }: { foodId: string; dishId?: string; newName?: string }) =>
+      unwrap(
+        await supabase.rpc('set_food_dish', { p_food_id: foodId, p_dish_id: dishId ?? null, p_new_name: newName ?? null }),
+      ),
+    onSettled: () => invalidateDishData(qc),
+  });
+}
+
+export function useRenameDish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ dishId, name }: { dishId: string; name: string }) =>
+      unwrap(await supabase.rpc('rename_dish', { p_dish_id: dishId, p_name: name })),
+    onSettled: () => invalidateDishData(qc),
   });
 }

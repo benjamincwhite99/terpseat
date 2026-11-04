@@ -1,57 +1,50 @@
 import { useMemo, useState } from 'react';
 import {
-  dishEmoji,
+  dedupeByDish,
+  dishesToday,
   isHighlighted,
   passesFilters,
   rankRows,
   recommendHalls,
   sortMeals,
   tierOf,
+  titleOf,
+  type DishToday,
   type Filters,
   type MenuRow,
   type SwipeMap,
 } from '@terpseat/shared';
+import { DishImage } from '../components/DishImage';
 import { todayISO, useCurated, useMenu, useSwipes, type Profile } from '../lib/data';
 import { cap, defaultMeal, prettyDate } from '../lib/format';
 import { navigate } from '../lib/router';
-import { DishImage } from '../components/DishImage';
 
 const EMPTY: SwipeMap = new Map();
-const PREVIEW_N = 6;
 
 export function Today({ userId, profile }: { userId?: string; profile?: Profile }) {
   const date = todayISO();
   const menu = useMenu(date);
   const swipes = useSwipes(userId).data ?? EMPTY;
   const curated = useCurated().data ?? false;
-  const filters: Filters = {
-    dietPrefs: profile?.diet_prefs ?? [],
-    hiddenAllergens: profile?.hidden_allergens ?? [],
-  };
   const signedIn = !!userId;
+  const dietPrefs = profile?.diet_prefs ?? [];
+  const hiddenAllergens = profile?.hidden_allergens ?? [];
+  const filters: Filters = useMemo(() => ({ dietPrefs, hiddenAllergens }), [dietPrefs.join(), hiddenAllergens.join()]);
 
   const rows = menu.data ?? [];
+  const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
+  const favorites = dishes.filter((d) => swipes.get(d.dishId) === true);
+  const unrated = dishes.filter((d) => !swipes.has(d.dishId)).length;
+
   const meals = useMemo(() => sortMeals(rows.map((r) => r.meal)), [rows]);
   const [picked, setPicked] = useState<string>();
   const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals);
-
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
   const halls = useMemo(
-    () => recommendHalls(mealRows.filter((r) => isHighlighted(r, swipes, curated)), swipes, filters),
-    [mealRows, swipes, curated, filters.dietPrefs, filters.hiddenAllergens],
+    () => recommendHalls(mealRows.filter((r) => isHighlighted(r, curated)), swipes, filters),
+    [mealRows, swipes, curated, filters],
   );
   const likedCount = [...swipes.values()].filter(Boolean).length;
-  const best = halls[0];
-
-  // Dishes on today's front page the user hasn't rated yet (any meal).
-  const unrated = useMemo(() => {
-    const ids = new Set<string>();
-    for (const r of rows) {
-      if (isHighlighted(r, EMPTY, curated) && r.is_swipeable && !swipes.has(r.food_id) && passesFilters(r, filters)) ids.add(r.food_id);
-    }
-    return ids.size;
-  }, [rows, swipes, curated, filters.dietPrefs, filters.hiddenAllergens]);
-
   const hallOrder = [...new Set([...halls.map((h) => h.hallId), ...mealRows.map((r) => r.hall_id)])];
 
   return (
@@ -69,6 +62,25 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
         <p className="rounded-2xl border border-line bg-card p-5 text-mute">No menus posted for today yet.</p>
       )}
 
+      {rows.length > 0 && signedIn && likedCount > 0 && <FavoritesToday favorites={favorites} selectedMeal={meal} />}
+
+      {signedIn && unrated > 0 && (
+        <button
+          onClick={() => navigate('/swipe')}
+          className="mb-6 flex w-full items-center justify-between rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-left"
+        >
+          <span>
+            <span className="block text-sm font-semibold text-gold">
+              {unrated} dish{unrated > 1 ? 'es' : ''} today you haven't rated
+            </span>
+            <span className="block text-xs text-mute">Swipe them so we can find more favorites</span>
+          </span>
+          <span className="text-gold">→</span>
+        </button>
+      )}
+
+      <Trending dishes={dishes} />
+
       {meals.length > 0 && (
         <div className="sticky top-0 z-10 -mx-4 mb-4 bg-ink/95 px-4 py-2 backdrop-blur">
           <div className="flex gap-2 rounded-xl bg-card p-1">
@@ -85,24 +97,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
         </div>
       )}
 
-      {meal && <Hero signedIn={signedIn} likedCount={likedCount} meal={meal} best={best} />}
-
-      {signedIn && unrated > 0 && (
-        <button
-          onClick={() => navigate('/swipe')}
-          className="mb-6 flex w-full items-center justify-between rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-left"
-        >
-          <span>
-            <span className="block text-sm font-semibold text-gold">
-              {unrated} dish{unrated > 1 ? 'es' : ''} today you haven't rated
-            </span>
-            <span className="block text-xs text-mute">Swipe them so tomorrow's picks are better</span>
-          </span>
-          <span className="text-gold">→</span>
-        </button>
-      )}
-
-      <Trending rows={rows} curated={curated} />
+      {meal && <Hero signedIn={signedIn} likedCount={likedCount} meal={meal} best={halls[0]} />}
 
       {meal &&
         hallOrder.map((hallId) => {
@@ -115,11 +110,56 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
               swipes={swipes}
               filters={filters}
               curated={curated}
-              signedIn={signedIn}
             />
           );
         })}
     </div>
+  );
+}
+
+/** Each liked dish served today, with every hall/meal/version. */
+function FavoritesToday({ favorites, selectedMeal }: { favorites: DishToday[]; selectedMeal?: string }) {
+  return (
+    <section className="mb-6">
+      <h2 className="mb-2 text-xl font-semibold">❤️ Your favorites today</h2>
+      {favorites.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line p-4 text-sm text-mute">
+          None of your favorites are on today's menus.{' '}
+          <button onClick={() => navigate('/swipe')} className="text-terp underline">
+            Swipe more dishes
+          </button>
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {favorites.map((d) => (
+            <li key={d.dishId} className="flex gap-3 rounded-2xl border border-line bg-card p-3">
+              <DishImage
+                name={d.name}
+                category={d.category}
+                imageUrl={d.imageUrl}
+                width={200}
+                className="h-14 w-14 shrink-0 rounded-xl bg-white/5"
+                emojiClass="text-3xl"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{d.name}</p>
+                <ul className="mt-1 space-y-0.5">
+                  {d.where.map((w) => (
+                    <li
+                      key={`${w.hallId}-${w.meal}-${w.version}`}
+                      className={`text-xs ${w.meal === selectedMeal ? 'text-white' : 'text-mute'}`}
+                    >
+                      <span className="font-medium">{w.hall}</span> · {cap(w.meal)}
+                      {w.version !== d.name && <span className="text-mute"> — {w.version}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -135,7 +175,7 @@ function Hero({
   best?: { hall: string; favorites: string[] };
 }) {
   return (
-    <section className="mb-4 rounded-2xl bg-gradient-to-br from-terp to-terp-dark p-5 shadow-lg shadow-terp/20">
+    <section className="mb-5 rounded-2xl bg-gradient-to-br from-terp to-terp-dark p-5 shadow-lg shadow-terp/20">
       {!signedIn ? (
         <>
           <p className="text-sm text-white/80">Find your favorites</p>
@@ -157,7 +197,7 @@ function Hero({
           <p className="text-sm text-white/80">Best for {meal}</p>
           <p className="mt-1 text-2xl font-bold">{best.hall}</p>
           <p className="mt-2 text-sm text-white/90">
-            {best.favorites.slice(0, 3).map((f) => `${dishEmoji(f)} ${f}`).join('  ·  ')}
+            {best.favorites.slice(0, 3).join('  ·  ')}
             {best.favorites.length > 3 && `  +${best.favorites.length - 3} more`}
           </p>
         </>
@@ -165,7 +205,6 @@ function Hero({
         <>
           <p className="text-sm text-white/80">Best for {meal}</p>
           <p className="mt-1 text-lg font-semibold">None of your favorites this {meal} 😢</p>
-          <p className="mt-1 text-sm text-white/80">Check what other Terps are loving below.</p>
         </>
       )}
     </section>
@@ -173,37 +212,31 @@ function Hero({
 }
 
 /** Top 3 most-liked dishes on today's menu, campus-wide. */
-function Trending({ rows, curated }: { rows: MenuRow[]; curated: boolean }) {
-  const top = useMemo(() => {
-    const byFood = new Map<string, { row: MenuRow; where: Set<string> }>();
-    for (const r of rows) {
-      if (!r.is_swipeable || r.likes === 0 || !isHighlighted(r, EMPTY, curated)) continue;
-      const e = byFood.get(r.food_id) ?? { row: r, where: new Set<string>() };
-      e.where.add(`${r.hall} ${r.meal}`);
-      byFood.set(r.food_id, e);
-    }
-    return [...byFood.values()].sort((a, b) => b.row.likes - a.row.likes).slice(0, 3);
-  }, [rows, curated]);
-
+function Trending({ dishes }: { dishes: DishToday[] }) {
+  const top = dishes.filter((d) => d.likes > 0).sort((a, b) => b.likes - a.likes).slice(0, 3);
   if (top.length === 0) return null;
   return (
     <section className="mb-6">
       <h2 className="mb-2 text-xl font-semibold">🔥 Terps are loving</h2>
       <div className="grid grid-cols-3 gap-2">
-        {top.map(({ row, where }, i) => (
-          <div key={row.food_id} className="relative overflow-hidden rounded-2xl border border-line bg-card p-3">
+        {top.map((d, i) => (
+          <div key={d.dishId} className="relative overflow-hidden rounded-2xl border border-line bg-card p-3">
             <span className="absolute right-2 top-2 z-10 rounded-full bg-black/60 px-1.5 text-xs font-bold text-white">#{i + 1}</span>
             <DishImage
-              name={row.name}
-              category={row.category}
-              imageUrl={row.image_url}
+              name={d.name}
+              category={d.category}
+              imageUrl={d.imageUrl}
               width={320}
               className="-mx-3 -mt-3 mb-1 h-20 w-[calc(100%+1.5rem)] max-w-none"
               emojiClass="text-4xl"
             />
-            <p className="mt-2 line-clamp-2 break-words text-sm font-semibold leading-tight [hyphens:auto]" lang="en">{row.name}</p>
-            <p className="mt-1 text-xs text-terp">♥ {row.likes}</p>
-            <p className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-mute">{[...where].join(', ')}</p>
+            <p className="mt-2 line-clamp-2 break-words text-sm font-semibold leading-tight [hyphens:auto]" lang="en">
+              {d.name}
+            </p>
+            <p className="mt-1 text-xs text-terp">♥ {d.likes}</p>
+            <p className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-mute">
+              {[...new Set(d.where.map((w) => w.hall))].join(', ')}
+            </p>
           </div>
         ))}
       </div>
@@ -217,46 +250,61 @@ function HallSection({
   swipes,
   filters,
   curated,
-  signedIn,
 }: {
   name: string;
   rows: MenuRow[];
   swipes: SwipeMap;
   filters: Filters;
   curated: boolean;
-  signedIn: boolean;
 }) {
   const [showFull, setShowFull] = useState(false);
-  const unique = dedupe(rows.filter((r) => passesFilters(r, filters)));
-
-  // Signed in: only the dishes you've liked. Signed out: a preview of highlights.
-  const shown = signedIn
-    ? rankRows(unique.filter((r) => tierOf(r.food_id, swipes) === 'liked'), swipes)
-    : rankRows(unique.filter((r) => isHighlighted(r, EMPTY, curated)), swipes).slice(0, PREVIEW_N);
-  const shownIds = new Set(shown.map((r) => r.food_id));
-  const rest = rankRows(unique.filter((r) => !shownIds.has(r.food_id)), swipes);
+  const eligible = rows.filter((r) => passesFilters(r, filters));
+  const shown = rankRows(
+    dedupeByDish(eligible.filter((r) => isHighlighted(r, curated) && tierOf(r, swipes) !== 'disliked')),
+    swipes,
+  );
+  const shownDishes = new Set(shown.map((r) => r.dish_id).filter(Boolean));
+  const shownFoods = new Set(shown.map((r) => r.food_id));
+  const rest = [
+    ...new Map(
+      eligible
+        .filter((r) => !shownFoods.has(r.food_id) && !(r.dish_id && shownDishes.has(r.dish_id)))
+        .map((r) => [r.food_id, r]),
+    ).values(),
+  ];
 
   return (
     <section className="mb-5">
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-xl font-semibold">{name}</h2>
-        {signedIn && shown.length > 0 && (
-          <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-gold">
-            {shown.length} favorite{shown.length > 1 ? 's' : ''}
-          </span>
-        )}
-      </div>
-
+      <h2 className="mb-2 text-xl font-semibold">{name}</h2>
       {shown.length > 0 ? (
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
-          {shown.map((r) => (
-            <FoodRow key={r.food_id} row={r} />
-          ))}
+          {shown.map((r) => {
+            const title = titleOf(r);
+            const versions = [...new Set(eligible.filter((e) => e.dish_id && e.dish_id === r.dish_id).map((e) => e.name))];
+            const liked = tierOf(r, swipes) === 'liked';
+            return (
+              <li key={r.dish_id ?? r.food_id} className="flex items-center gap-3 px-4 py-3">
+                <DishImage
+                  name={title}
+                  category={r.category}
+                  imageUrl={r.image_url}
+                  width={200}
+                  className="h-11 w-11 shrink-0 rounded-xl bg-white/5"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className={`truncate ${liked ? 'font-semibold' : ''}`}>
+                    {liked && '❤️ '}
+                    {title}
+                  </p>
+                  <p className="truncate text-xs text-mute">{versions.filter((v) => v !== title).join(' · ') || r.station}</p>
+                </div>
+                {r.likes > 0 && <span className="shrink-0 text-xs text-mute">♥ {r.likes}</span>}
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-mute">
-          {signedIn ? 'None of your favorites here this meal.' : 'Nothing featured here this meal.'}
-        </p>
+        <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-mute">Nothing featured here this meal.</p>
       )}
 
       {rest.length > 0 && (
@@ -264,43 +312,7 @@ function HallSection({
           {showFull ? 'Hide full menu' : `Full menu · ${rest.length} more`}
         </button>
       )}
-      {showFull && (
-        <ul className="mt-2 space-y-1 text-sm text-mute">
-          {rest.map((r) => (
-            <li key={r.food_id} className="flex gap-2">
-              <span className="w-5 text-center">{tierOf(r.food_id, swipes) === 'disliked' ? '✕' : dishEmoji(r.name, r.category)}</span>
-              <span className={tierOf(r.food_id, swipes) === 'disliked' ? 'line-through opacity-60' : ''}>{r.name}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {showFull && <p className="mt-2 text-sm leading-relaxed text-mute">{rest.map((r) => r.name).join(' · ')}</p>}
     </section>
   );
-}
-
-function FoodRow({ row }: { row: MenuRow }) {
-  return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      <DishImage
-        name={row.name}
-        category={row.category}
-        imageUrl={row.image_url}
-        width={200}
-        className="h-11 w-11 shrink-0 rounded-xl bg-white/5"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{row.name}</p>
-        <p className="truncate text-xs text-mute">
-          {row.station}
-          {row.diet_tags.length > 0 && ` · ${row.diet_tags.join(', ')}`}
-        </p>
-      </div>
-      {row.likes > 0 && <span className="shrink-0 text-xs text-mute">♥ {row.likes}</span>}
-    </li>
-  );
-}
-
-function dedupe(rows: MenuRow[]): MenuRow[] {
-  const seen = new Set<string>();
-  return rows.filter((r) => (seen.has(r.food_id) ? false : (seen.add(r.food_id), true)));
 }

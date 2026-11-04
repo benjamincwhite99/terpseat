@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { passesFilters } from '@terpseat/shared';
+import { dishesToday } from '@terpseat/shared';
 import { SignInCard } from '../components/SignInCard';
 import { SwipeDeck } from '../components/SwipeDeck';
 import {
   todayISO,
-  useCurated,
   useMenu,
   useOnboardingDeck,
   useSwipe,
@@ -36,27 +35,35 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
   const swipe = useSwipe(userId);
   const updateProfile = useUpdateProfile(userId);
   const menu = useMenu(todayISO());
-  const curated = useCurated().data ?? false;
   const onboarding = !profile.onboarded_at;
   const [wantMore, setWantMore] = useState(false);
   const deckQuery = useOnboardingDeck(onboarding || wantMore);
   const filters = { dietPrefs: profile.diet_prefs, hiddenAllergens: profile.hidden_allergens };
 
-  // Today's swipeable dishes the user hasn't rated yet.
+  // Today's dishes (one card per dish, covering every version) the user hasn't rated.
   const daily: DeckFood[] = useMemo(() => {
-    const seen = new Set<string>();
-    const out: DeckFood[] = [];
-    for (const r of menu.data ?? []) {
-      if (!r.is_swipeable || (curated && !r.featured) || seen.has(r.food_id) || !passesFilters(r, filters)) continue;
-      seen.add(r.food_id);
-      out.push({ ...r, where: `${r.hall} · ${r.meal}` });
-    }
-    return out.sort((a, b) => b.likes - a.likes);
-  }, [menu.data, curated, profile.diet_prefs, profile.hidden_allergens]);
+    const rows = menu.data ?? [];
+    return dishesToday(rows, filters)
+      .map((d) => {
+        const sample = rows.find((r) => r.dish_id === d.dishId)!;
+        return {
+          dish_id: d.dishId,
+          name: d.name,
+          category: d.category,
+          allergens: sample.allergens,
+          diet_tags: sample.diet_tags,
+          likes: d.likes,
+          image_url: sample.image_url,
+          image_credit: sample.image_credit,
+          where: [...new Set(d.where.map((w) => `${w.hall} ${w.meal}`))].join(', '),
+        };
+      })
+      .sort((a, b) => b.likes - a.likes);
+  }, [menu.data, profile.diet_prefs, profile.hidden_allergens]);
 
   const swiped = swipes.data;
   const source = onboarding || wantMore ? deckQuery.data ?? [] : daily;
-  const cards = swiped ? source.filter((c) => !swiped.has(c.food_id)) : [];
+  const cards = swiped ? source.filter((c) => !swiped.has(c.dish_id)) : [];
   const total = source.length;
   const done = total - cards.length;
 
@@ -91,7 +98,7 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
         <p className="text-mute">Loading…</p>
       ) : cards.length > 0 ? (
         <>
-          <SwipeDeck cards={cards} onSwipe={(c, liked) => swipe.mutate({ foodId: c.food_id, liked })} />
+          <SwipeDeck cards={cards} onSwipe={(c, liked) => swipe.mutate({ dishId: c.dish_id, liked })} />
           <div className="h-24" />
           {onboarding && done >= 10 && (
             <button

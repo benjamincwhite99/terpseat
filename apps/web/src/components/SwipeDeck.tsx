@@ -14,8 +14,8 @@ export function SwipeDeck({ cards, onSwipe }: { cards: DeckFood[]; onSwipe: (car
 
   return (
     <div className="relative mx-auto h-[26rem] w-full max-w-sm select-none">
-      {next && <Card key={next.food_id} card={next} behind />}
-      <TopCard key={top.food_id} card={top} onSwipe={(liked) => onSwipe(top, liked)} />
+      {next && <Card key={next.dish_id} card={next} behind />}
+      <TopCard key={top.dish_id} card={top} onSwipe={(liked) => onSwipe(top, liked)} />
     </div>
   );
 }

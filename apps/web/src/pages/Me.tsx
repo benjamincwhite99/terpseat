@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { SignInCard } from '../components/SignInCard';
-import { useLikedFoods, useUnswipe, useUpdateProfile, type Profile } from '../lib/data';
+import { useLikedDishes, useUnswipe, useUpdateProfile, type Profile } from '../lib/data';
 import { ALLERGENS, allergenLabel, DIETS } from '../lib/format';
 import { signOut } from '../lib/session';
 import { navigate } from '../lib/router';
@@ -21,7 +21,7 @@ export function Me({ session, profile }: { session: Session | null; profile?: Pr
 function Profile({ session, profile }: { session: Session; profile: Profile }) {
   const userId = session.user.id;
   const update = useUpdateProfile(userId);
-  const liked = useLikedFoods(userId);
+  const liked = useLikedDishes(userId);
   const unswipe = useUnswipe(userId);
 
   const toggle = (field: 'diet_prefs' | 'hidden_allergens', value: string) => {
@@ -70,10 +70,10 @@ function Profile({ session, profile }: { session: Session; profile: Profile }) {
         {liked.data?.length === 0 && <p className="text-sm text-mute">Nothing yet — go swipe!</p>}
         <ul className="divide-y divide-line">
           {liked.data?.map((l) => (
-            <li key={l.food_id} className="flex items-center justify-between py-2">
-              <span className="text-sm">{l.foods.name}</span>
+            <li key={l.dish_id} className="flex items-center justify-between py-2">
+              <span className="text-sm">{l.dishes.name}</span>
               <button
-                onClick={() => unswipe.mutate(l.food_id, { onSuccess: () => liked.refetch() })}
+                onClick={() => unswipe.mutate(l.dish_id, { onSuccess: () => liked.refetch() })}
                 className="text-xs text-mute hover:text-terp"
               >
                 Remove

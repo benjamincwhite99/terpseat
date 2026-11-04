@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react';
-import { useCurateList, useReviewQueue, useSetCategory, useSetFeatured, type CurateItem } from '../lib/data';
+import {
+  useCurateList,
+  useRenameDish,
+  useReviewQueue,
+  useSetCategory,
+  useSetFeatured,
+  useSetFoodDish,
+  type CurateItem,
+} from '../lib/data';
 import { Photos } from './AdminPhotos';
 import { CATEGORY_LABEL } from '../lib/format';
 
@@ -41,16 +49,27 @@ function Curate() {
   const [show, setShow] = useState<Show>('all');
   const [cats, setCats] = useState<string[]>(['entree', 'side', 'dessert', 'drink']);
   const [limit, setLimit] = useState(PAGE);
+  const [grouping, setGrouping] = useState<string | null>(null);
 
   const items = list.data ?? [];
   const featuredCount = items.filter((i) => i.featured).length;
+  const dishes = useMemo(() => {
+    const m = new Map<string, { id: string; name: string; members: number }>();
+    for (const i of items) {
+      if (!i.dish_id) continue;
+      const d = m.get(i.dish_id) ?? { id: i.dish_id, name: i.dish_name ?? i.name, members: 0 };
+      d.members++;
+      m.set(i.dish_id, d);
+    }
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [items]);
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return items.filter(
       (i) =>
         cats.includes(i.category) &&
         (show === 'all' || (show === 'featured') === i.featured) &&
-        (!needle || i.name.toLowerCase().includes(needle)),
+        (!needle || i.name.toLowerCase().includes(needle) || !!i.dish_name?.toLowerCase().includes(needle)),
     );
   }, [items, q, show, cats]);
 
@@ -60,8 +79,11 @@ function Curate() {
     <div>
       <div className="mb-3 rounded-2xl border border-gold/30 bg-gold/10 p-4 text-sm">
         <p>
-          <b className="text-gold">★ {featuredCount} featured.</b> Only starred dishes appear in swipe decks and on the
-          Today screen (plus anything a user already liked). Everything else stays under "Full menu".
+          <b className="text-gold">
+            ★ {featuredCount} menu items in {dishes.length} dishes.
+          </b>{' '}
+          Students swipe on dishes; each dish groups similar menu items (tap the gold dish label to regroup or rename).
+          Unstarred items only appear under "Full menu".
         </p>
         {featuredCount === 0 && (
           <p className="mt-1 text-mute">Until you star at least one, the app shows every dish.</p>
@@ -110,16 +132,33 @@ function Curate() {
       <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
         {filtered.slice(0, limit).map((i) => (
           <li key={i.food_id}>
-            <button onClick={() => toggle(i)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-white/5">
-              <span className={`text-xl ${i.featured ? 'text-gold' : 'text-line'}`}>★</span>
+            <div className="flex items-center gap-3 px-4 py-3">
+              <button
+                aria-label={i.featured ? 'Unstar' : 'Star'}
+                onClick={() => toggle(i)}
+                className={`text-2xl ${i.featured ? 'text-gold' : 'text-line'} active:scale-90`}
+              >
+                ★
+              </button>
               <span className="min-w-0 flex-1">
                 <span className={`block truncate ${i.featured ? 'font-semibold' : ''}`}>{i.name}</span>
                 <span className="block text-xs text-mute">
                   {CATEGORY_LABEL[i.category]} · {i.days_served ? `${i.days_served} days` : `last ${i.last_seen ?? '—'}`}
                   {i.likes > 0 && ` · ${i.likes} ♥`}
                 </span>
+                {i.dish_id && (
+                  <button
+                    onClick={() => setGrouping(grouping === i.food_id ? null : i.food_id)}
+                    className="mt-1 rounded-full bg-gold/15 px-2 py-0.5 text-xs text-gold"
+                  >
+                    🍽 {i.dish_name} ▾
+                  </button>
+                )}
               </span>
-            </button>
+            </div>
+            {grouping === i.food_id && i.dish_id && (
+              <GroupEditor item={i} dishes={dishes} onDone={() => setGrouping(null)} />
+            )}
           </li>
         ))}
       </ul>
@@ -199,6 +238,80 @@ function NewFoods() {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** Move a menu item to another dish, start a new dish, or rename its dish. */
+function GroupEditor({
+  item,
+  dishes,
+  onDone,
+}: {
+  item: CurateItem;
+  dishes: { id: string; name: string; members: number }[];
+  onDone: () => void;
+}) {
+  const setDish = useSetFoodDish();
+  const rename = useRenameDish();
+  const [q, setQ] = useState('');
+  const [newName, setNewName] = useState('');
+  const [renameTo, setRenameTo] = useState(item.dish_name ?? '');
+  const matches = dishes.filter((d) => d.id !== item.dish_id && d.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 12);
+
+  return (
+    <div className="space-y-3 border-t border-line bg-ink/60 px-4 py-3 text-sm">
+      <div>
+        <p className="mb-1 text-xs text-mute">Rename “{item.dish_name}” (affects every item in it)</p>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (renameTo.trim() && renameTo !== item.dish_name) rename.mutate({ dishId: item.dish_id!, name: renameTo }, { onSuccess: onDone });
+          }}
+        >
+          <input value={renameTo} onChange={(e) => setRenameTo(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-terp" />
+          <button className="rounded-lg border border-line px-3">Rename</button>
+        </form>
+      </div>
+
+      <div>
+        <p className="mb-1 text-xs text-mute">Move “{item.name}” into another dish</p>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search dishes…"
+          className="mb-2 w-full rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-terp"
+        />
+        <div className="flex flex-wrap gap-2">
+          {matches.map((d) => (
+            <button
+              key={d.id}
+              onClick={() => setDish.mutate({ foodId: item.food_id, dishId: d.id }, { onSuccess: onDone })}
+              className="rounded-full border border-line px-3 py-1 hover:border-gold"
+            >
+              {d.name} <span className="text-mute">({d.members})</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (newName.trim()) setDish.mutate({ foodId: item.food_id, newName }, { onSuccess: onDone });
+        }}
+      >
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder="…or start a new dish named"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-terp"
+        />
+        <button className="rounded-lg bg-terp px-3 text-white">Move</button>
+      </form>
+      {(setDish.error || rename.error) && <p className="text-terp">{((setDish.error ?? rename.error) as Error).message}</p>}
     </div>
   );
 }

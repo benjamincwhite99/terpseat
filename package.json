@@ -12,7 +12,8 @@
     "typecheck": "tsc -p packages/shared && tsc -p workers/cron && tsc -p scripts && tsc -p apps/web",
     "backfill": "tsx scripts/backfill.ts",
     "scrape:print": "tsx scripts/print-menu.ts",
-    "categories": "tsx scripts/apply-categories.ts"
+    "categories": "tsx scripts/apply-categories.ts",
+    "dishes": "tsx scripts/apply-dishes.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261103.1",

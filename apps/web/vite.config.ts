@@ -8,6 +8,8 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 export default defineConfig({
   plugins: [react(), tailwindcss(), VitePWA({
     registerType: 'autoUpdate',
+    // Registered from src/main.tsx so the page reloads when a new version deploys.
+    injectRegister: false,
     includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
     manifest: {
       name: 'TerpsEat',

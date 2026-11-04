@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { passesFilters, popularity, rankRows, recommendHalls, sortMeals, type MenuRow } from '../src/rank';
+import {
+  dedupeByDish,
+  dishesToday,
+  isHighlighted,
+  passesFilters,
+  popularity,
+  rankRows,
+  recommendHalls,
+  sortMeals,
+  type MenuRow,
+} from '../src/rank';
 
-const row = (o: Partial<MenuRow> & Pick<MenuRow, 'food_id' | 'name' | 'hall_id'>): MenuRow => ({
+let n = 0;
+const row = (o: Partial<MenuRow> & Pick<MenuRow, 'name' | 'hall_id'>): MenuRow => ({
+  food_id: `f${n++}`,
   category: 'entree',
   is_swipeable: true,
   featured: true,
@@ -13,42 +25,72 @@ const row = (o: Partial<MenuRow> & Pick<MenuRow, 'food_id' | 'name' | 'hall_id'>
   likes: 0,
   dislikes: 0,
   ...o,
+  dish_id: o.dish_id === undefined ? `d-${o.name}` : o.dish_id,
+  dish_name: o.dish_name === undefined ? o.name : o.dish_name,
 });
+const none = { dietPrefs: [], hiddenAllergens: [] };
 
 describe('rankRows', () => {
   it('puts liked first, disliked last, popular before unpopular', () => {
     const rows = [
-      row({ food_id: 'a', name: 'Meh', hall_id: 'y', likes: 1, dislikes: 9 }),
-      row({ food_id: 'b', name: 'Wings', hall_id: 'y' }),
-      row({ food_id: 'c', name: 'Popular', hall_id: 'y', likes: 50, dislikes: 2 }),
-      row({ food_id: 'd', name: 'Gross', hall_id: 'y', likes: 99 }),
+      row({ name: 'Meh', hall_id: 'y', likes: 1, dislikes: 9 }),
+      row({ name: 'Wings', hall_id: 'y' }),
+      row({ name: 'Popular', hall_id: 'y', likes: 50, dislikes: 2 }),
+      row({ name: 'Gross', hall_id: 'y', likes: 99 }),
     ];
-    const swipes = new Map([['b', true], ['d', false]]);
+    const swipes = new Map([['d-Wings', true], ['d-Gross', false]]);
     expect(rankRows(rows, swipes).map((r) => r.name)).toEqual(['Wings', 'Popular', 'Meh', 'Gross']);
   });
 });
 
 describe('recommendHalls', () => {
-  it('picks the hall with the most liked dishes and lists them', () => {
+  it('picks the hall with the most liked dishes and names them by dish', () => {
     const rows = [
-      row({ food_id: 'wings', name: 'Wings', hall_id: '251', hall: '251 North' }),
-      row({ food_id: 'mac', name: 'Mac & Cheese', hall_id: '251', hall: '251 North' }),
-      row({ food_id: 'oc', name: 'Orange Chicken', hall_id: 'y', hall: 'the Y', likes: 500 }),
+      row({ name: 'Wings', hall_id: '251', hall: '251 North' }),
+      row({ name: 'Buffalo Mac & Cheese', dish_id: 'mac', dish_name: 'Mac & Cheese', hall_id: '251', hall: '251 North' }),
+      row({ name: 'Orange Chicken', hall_id: 'y', hall: 'the Y', likes: 500 }),
     ];
-    const swipes = new Map([['wings', true], ['mac', true], ['oc', true]]);
-    const [best] = recommendHalls(rows, swipes, { dietPrefs: [], hiddenAllergens: [] });
+    const swipes = new Map([['d-Wings', true], ['mac', true], ['d-Orange Chicken', true]]);
+    const [best] = recommendHalls(rows, swipes, none);
     expect(best!.hall).toBe('251 North');
     expect(best!.favorites).toEqual(['Wings', 'Mac & Cheese']);
   });
 
+  it('counts two versions of one dish at a hall once', () => {
+    const rows = [
+      row({ name: 'Buffalo Mac', dish_id: 'mac', dish_name: 'Mac & Cheese', hall_id: 'y' }),
+      row({ name: 'Grandma Mac', dish_id: 'mac', dish_name: 'Mac & Cheese', hall_id: 'y' }),
+    ];
+    const [y] = recommendHalls(rows, new Map([['mac', true]]), none);
+    expect(y!.favorites).toEqual(['Mac & Cheese']);
+    expect(y!.score).toBe(3);
+  });
+
   it('ignores dishes the user cannot eat', () => {
     const rows = [
-      row({ food_id: 'pb', name: 'PB Cookie', hall_id: 'y', allergens: ['nuts'] }),
-      row({ food_id: 'f', name: 'Falafel', hall_id: 's', diet_tags: ['vegan'] }),
+      row({ name: 'PB Cookie', hall_id: 'y', allergens: ['nuts'] }),
+      row({ name: 'Falafel', hall_id: 's', diet_tags: ['vegan'] }),
     ];
-    const swipes = new Map([['pb', true], ['f', true]]);
+    const swipes = new Map([['d-PB Cookie', true], ['d-Falafel', true]]);
     const picks = recommendHalls(rows, swipes, { dietPrefs: [], hiddenAllergens: ['nuts'] });
     expect(picks.map((p) => p.hallId)).toEqual(['s']);
+  });
+});
+
+describe('dishesToday', () => {
+  it('collapses versions and lists every hall/meal it is at', () => {
+    const rows = [
+      row({ name: 'Buffalo Mac & Cheese', dish_id: 'mac', dish_name: 'Mac & Cheese', hall_id: 'y', hall: 'the Y', meal: 'lunch' }),
+      row({ name: "Grandma's Mac", dish_id: 'mac', dish_name: 'Mac & Cheese', hall_id: '251', hall: '251 North', meal: 'dinner' }),
+      row({ name: 'Plain Rice', dish_id: null, dish_name: null, featured: false, hall_id: 'y' }),
+    ];
+    const [mac, ...rest] = dishesToday(rows, none);
+    expect(rest).toEqual([]);
+    expect(mac!.name).toBe('Mac & Cheese');
+    expect(mac!.where.map((w) => `${w.hall} ${w.meal} ${w.version}`)).toEqual([
+      'the Y lunch Buffalo Mac & Cheese',
+      "251 North dinner Grandma's Mac",
+    ]);
   });
 });
 
@@ -62,19 +104,13 @@ describe('helpers', () => {
   it('requires every diet pref', () => {
     expect(passesFilters({ allergens: [], diet_tags: ['vegetarian'] }, { dietPrefs: ['vegan'], hiddenAllergens: [] })).toBe(false);
   });
-});
-
-import { isHighlighted } from '../src/rank';
-describe('isHighlighted', () => {
-  const base = { food_id: 'x', is_swipeable: true, featured: false };
-  it('shows every swipeable dish before curation', () => {
-    expect(isHighlighted(base, new Map(), false)).toBe(true);
+  it('dedupes by dish', () => {
+    const rows = [row({ name: 'a', dish_id: 'x', hall_id: 'y' }), row({ name: 'b', dish_id: 'x', hall_id: 'y' })];
+    expect(dedupeByDish(rows)).toHaveLength(1);
   });
-  it('shows only featured dishes once curated', () => {
-    expect(isHighlighted(base, new Map(), true)).toBe(false);
-    expect(isHighlighted({ ...base, featured: true }, new Map(), true)).toBe(true);
-  });
-  it('always shows dishes the user liked', () => {
-    expect(isHighlighted(base, new Map([['x', true]]), true)).toBe(true);
+  it('highlights only featured once curated', () => {
+    expect(isHighlighted({ is_swipeable: true, featured: false }, false)).toBe(true);
+    expect(isHighlighted({ is_swipeable: true, featured: false }, true)).toBe(false);
+    expect(isHighlighted({ is_swipeable: true, featured: true }, true)).toBe(true);
   });
 });
