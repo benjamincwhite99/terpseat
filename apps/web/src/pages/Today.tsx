@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   dedupeByDish,
   groupKey,
   dishesToday,
   isHighlighted,
-  mealsLabel,
   passesFilters,
   rankRows,
   recommendHalls,
@@ -37,12 +36,18 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
 
   const rows = menu.data ?? [];
   const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
-  const favorites = dishes.filter((d) => swipes.get(d.dishId) === true);
   const unrated = dishes.filter((d) => !swipes.has(d.dishId)).length;
 
   const meals = useMemo(() => sortMeals(rows.map((r) => r.meal)), [rows]);
   const [picked, setPicked] = useState<string>();
-  const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals);
+  const now = useNow();
+  const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals, now);
+  // Favorites only show what's being served right now, by the Eastern-time clock.
+  const currentMeal = defaultMeal(meals, now);
+  const favorites = dishes
+    .filter((d) => swipes.get(d.dishId) === true)
+    .map((d) => ({ ...d, where: d.where.filter((w) => currentMeal && w.meals.includes(currentMeal)) }))
+    .filter((d) => d.where.length > 0);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
   // Dinner mostly repeats lunch (or brunch), so hall lists only show what's new.
   const earlierMeal = meal ? repeatsMeal(meal, meals) : undefined;
@@ -72,7 +77,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
         <p className="rounded-2xl border border-line bg-card p-5 text-mute">No menus posted for today yet.</p>
       )}
 
-      {rows.length > 0 && signedIn && likedCount > 0 && <FavoritesToday favorites={favorites} selectedMeal={meal} />}
+      {rows.length > 0 && signedIn && likedCount > 0 && <FavoritesToday favorites={favorites} meal={currentMeal} />}
 
       {signedIn && unrated > 0 && (
         <button
@@ -130,14 +135,26 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   );
 }
 
-/** Each liked dish served today, with every hall/meal/version. */
-function FavoritesToday({ favorites, selectedMeal }: { favorites: DishToday[]; selectedMeal?: string }) {
+/** Re-render every minute so time-based views roll over (lunch → dinner) on an open page. */
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+/** Each liked dish being served right now, with every hall/version. */
+function FavoritesToday({ favorites, meal }: { favorites: DishToday[]; meal?: string }) {
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-xl font-semibold">❤️ Your favorites today</h2>
+      <h2 className="mb-2 text-xl font-semibold">
+        ❤️ Your favorites now{meal && <span className="ml-2 text-sm font-normal text-mute">{cap(meal)}</span>}
+      </h2>
       {favorites.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line p-4 text-sm text-mute">
-          None of your favorites are on today's menus.{' '}
+          None of your favorites are being served {meal ? `for ${meal}` : 'right now'}.{' '}
           <button onClick={() => navigate('/swipe')} className="text-terp underline">
             Swipe more dishes
           </button>
@@ -158,11 +175,8 @@ function FavoritesToday({ favorites, selectedMeal }: { favorites: DishToday[]; s
                 <p className="font-semibold">{d.name}</p>
                 <ul className="mt-1 space-y-0.5">
                   {d.where.map((w) => (
-                    <li
-                      key={`${w.hallId}-${w.version}`}
-                      className={`text-xs ${selectedMeal && w.meals.includes(selectedMeal) ? 'text-white' : 'text-mute'}`}
-                    >
-                      <span className="font-medium">{w.hall}</span> · {mealsLabel(w.meals)}
+                    <li key={`${w.hallId}-${w.version}`} className="text-xs text-white">
+                      <span className="font-medium">{w.hall}</span>
                       {w.version !== d.name && <span className="text-mute"> — {w.version}</span>}
                     </li>
                   ))}
