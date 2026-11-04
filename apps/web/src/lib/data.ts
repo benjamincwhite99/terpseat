@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { localDate, type MenuRow, type PhotoCredit } from '@terpseat/shared';
-import { SCHOOL, supabase, TIMEZONE } from './supabase';
+import { publicDb, SCHOOL, supabase, TIMEZONE } from './supabase';
 
 export const todayISO = () => localDate(new Date(), TIMEZONE);
 
@@ -39,7 +39,7 @@ export function useMenu(date: string) {
   return useQuery({
     queryKey: ['menu', date],
     queryFn: async () =>
-      unwrap(await supabase.rpc('menu_for_day', { p_school: SCHOOL, p_date: date })) as MenuRow[],
+      unwrap(await publicDb.rpc('menu_for_day', { p_school: SCHOOL, p_date: date })) as MenuRow[],
     staleTime: 5 * 60_000,
   });
 }
@@ -177,7 +177,7 @@ export function useCurated() {
   return useQuery({
     queryKey: ['curated'],
     staleTime: 10 * 60_000,
-    queryFn: async () => unwrap(await supabase.rpc('school_is_curated', { p_school: SCHOOL })) as boolean,
+    queryFn: async () => unwrap(await publicDb.rpc('school_is_curated', { p_school: SCHOOL })) as boolean,
   });
 }
 
@@ -282,7 +282,7 @@ export function usePhotoCredits() {
     staleTime: 60 * 60_000,
     queryFn: async () => {
       const rows = unwrap(
-        await supabase
+        await publicDb
           .from('foods')
           .select('name, image_url, image_credit, dishes(name), schools!inner(slug)')
           .eq('schools.slug', SCHOOL)

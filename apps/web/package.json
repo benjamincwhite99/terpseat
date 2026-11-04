@@ -12,7 +12,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
+    "@tanstack/query-sync-storage-persister": "^5.106.0",
     "@tanstack/react-query": "^5.105.3",
+    "@tanstack/react-query-persist-client": "^5.106.0",
     "@terpseat/shared": "0.1.0",
     "motion": "^14.9.1",
     "react": "^19.3.1",

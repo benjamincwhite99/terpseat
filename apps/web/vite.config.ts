@@ -6,6 +6,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 export default defineConfig({
+  // Busts the persisted query cache on each deploy (see src/lib/cache.ts).
+  define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(Date.now().toString(36)) },
   plugins: [react(), tailwindcss(), VitePWA({
     registerType: 'autoUpdate',
     // Registered from src/main.tsx so the page reloads when a new version deploys.

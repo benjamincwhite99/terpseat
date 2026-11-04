@@ -90,6 +90,7 @@ function Card({ card, behind, children }: { card: DeckFood; behind?: boolean; ch
             name={card.name}
             category={card.category}
             imageUrl={card.image_url}
+            width={500}
             className="pointer-events-none absolute inset-0 h-full w-full"
             emojiClass="text-[7.5rem]"
           />
