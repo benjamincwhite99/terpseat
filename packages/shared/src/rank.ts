@@ -10,6 +10,8 @@ export interface MenuRow {
   is_swipeable: boolean;
   /** On the admin-curated allow-list. */
   featured: boolean;
+  image_url?: string | null;
+  image_credit?: import('./photos').PhotoCredit | null;
   allergens: string[];
   diet_tags: string[];
   hall_id: string;

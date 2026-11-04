@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { localDate, type MenuRow } from '@terpseat/shared';
+import { localDate, type MenuRow, type PhotoCredit } from '@terpseat/shared';
 import { SCHOOL, supabase, TIMEZONE } from './supabase';
 
 export const todayISO = () => localDate(new Date(), TIMEZONE);
@@ -23,6 +23,8 @@ export interface DeckFood {
   diet_tags: string[];
   days_served?: number;
   likes: number;
+  image_url?: string | null;
+  image_credit?: PhotoCredit | null;
   /** Where it's served today, e.g. "the Y · dinner" (daily deck only). */
   where?: string;
 }
@@ -183,6 +185,7 @@ export interface CurateItem {
   name: string;
   category: string;
   featured: boolean;
+  image_url: string | null;
   days_served: number;
   last_seen: string | null;
   likes: number;
@@ -211,6 +214,24 @@ export function useSetFeatured() {
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['curate-list'], ctx.prev),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['curated'] });
+      qc.invalidateQueries({ queryKey: ['menu'] });
+      qc.invalidateQueries({ queryKey: ['onboarding-deck'] });
+    },
+  });
+}
+
+export function useSetPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ foodId, url, credit }: { foodId: string; url: string | null; credit: PhotoCredit | null }) =>
+      unwrap(await supabase.rpc('set_food_photo', { p_food_id: foodId, p_url: url, p_credit: credit })),
+    onMutate: async ({ foodId, url }) => {
+      const prev = qc.getQueryData<CurateItem[]>(['curate-list']);
+      qc.setQueryData(['curate-list'], prev?.map((f) => (f.food_id === foodId ? { ...f, image_url: url } : f)));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['curate-list'], ctx.prev),
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['menu'] });
       qc.invalidateQueries({ queryKey: ['onboarding-deck'] });
     },

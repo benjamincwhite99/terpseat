@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useCurateList, useReviewQueue, useSetCategory, useSetFeatured, type CurateItem } from '../lib/data';
+import { Photos } from './AdminPhotos';
 import { CATEGORY_LABEL } from '../lib/format';
 
 const CHOICES = ['entree', 'side', 'dessert', 'drink', 'plain_side', 'topping'] as const;
-type Tab = 'curate' | 'new';
+type Tab = 'curate' | 'photos' | 'new';
 
 export function Admin({ isAdmin }: { isAdmin: boolean }) {
   const [tab, setTab] = useState<Tab>('curate');
@@ -13,17 +14,17 @@ export function Admin({ isAdmin }: { isAdmin: boolean }) {
     <div className="pt-2">
       <h1 className="mb-3 text-3xl font-bold">Admin</h1>
       <div className="mb-4 flex gap-2 rounded-xl bg-card p-1">
-        {(['curate', 'new'] as const).map((t) => (
+        {(['curate', 'photos', 'new'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`flex-1 rounded-lg py-2 text-sm font-medium ${t === tab ? 'bg-terp text-white' : 'text-mute'}`}
           >
-            {t === 'curate' ? 'Curate dishes' : 'New foods'}
+            {t === 'curate' ? 'Curate' : t === 'photos' ? 'Photos' : 'New foods'}
           </button>
         ))}
       </div>
-      {tab === 'curate' ? <Curate /> : <NewFoods />}
+      {tab === 'curate' ? <Curate /> : tab === 'photos' ? <Photos /> : <NewFoods />}
     </div>
   );
 }

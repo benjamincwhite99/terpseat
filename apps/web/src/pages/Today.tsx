@@ -14,6 +14,7 @@ import {
 import { todayISO, useCurated, useMenu, useSwipes, type Profile } from '../lib/data';
 import { cap, defaultMeal, prettyDate } from '../lib/format';
 import { navigate } from '../lib/router';
+import { DishImage } from '../components/DishImage';
 
 const EMPTY: SwipeMap = new Map();
 const PREVIEW_N = 6;
@@ -191,8 +192,15 @@ function Trending({ rows, curated }: { rows: MenuRow[]; curated: boolean }) {
       <div className="grid grid-cols-3 gap-2">
         {top.map(({ row, where }, i) => (
           <div key={row.food_id} className="relative overflow-hidden rounded-2xl border border-line bg-card p-3">
-            <span className="absolute right-2 top-2 text-xs font-bold text-mute">#{i + 1}</span>
-            <div className="text-4xl">{dishEmoji(row.name, row.category)}</div>
+            <span className="absolute right-2 top-2 z-10 rounded-full bg-black/60 px-1.5 text-xs font-bold text-white">#{i + 1}</span>
+            <DishImage
+              name={row.name}
+              category={row.category}
+              imageUrl={row.image_url}
+              width={320}
+              className="-mx-3 -mt-3 mb-1 h-20 w-[calc(100%+1.5rem)] max-w-none"
+              emojiClass="text-4xl"
+            />
             <p className="mt-2 line-clamp-2 break-words text-sm font-semibold leading-tight [hyphens:auto]" lang="en">{row.name}</p>
             <p className="mt-1 text-xs text-terp">♥ {row.likes}</p>
             <p className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-mute">{[...where].join(', ')}</p>
@@ -273,9 +281,13 @@ function HallSection({
 function FoodRow({ row }: { row: MenuRow }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
-      <span className="w-8 text-center text-2xl" aria-hidden>
-        {dishEmoji(row.name, row.category)}
-      </span>
+      <DishImage
+        name={row.name}
+        category={row.category}
+        imageUrl={row.image_url}
+        width={200}
+        className="h-11 w-11 shrink-0 rounded-xl bg-white/5"
+      />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{row.name}</p>
         <p className="truncate text-xs text-mute">

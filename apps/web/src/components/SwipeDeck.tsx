@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
-import { dishEmoji } from '@terpseat/shared';
+import { creditLine, dishEmoji } from '@terpseat/shared';
 import type { DeckFood } from '../lib/data';
+import { DishImage } from './DishImage';
 import { CATEGORY_LABEL } from '../lib/format';
 
 const THRESHOLD = 110;
@@ -83,28 +84,49 @@ function Card({ card, behind, children }: { card: DeckFood; behind?: boolean; ch
         behind ? 'scale-95 opacity-60' : ''
       }`}
     >
-      <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-terp/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-gold/10 blur-3xl" />
+      {card.image_url ? (
+        <>
+          <DishImage
+            name={card.name}
+            category={card.category}
+            imageUrl={card.image_url}
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            emojiClass="text-[7.5rem]"
+          />
+          {/* Darken the bottom so text stays readable over any photo. */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
+        </>
+      ) : (
+        <>
+          <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-terp/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-gold/10 blur-3xl" />
+        </>
+      )}
       {children}
-      <div className="flex flex-1 items-center justify-center">
-        <div className="relative">
-          <div className="absolute inset-0 scale-150 rounded-full bg-white/5 blur-2xl" />
-          <span className="relative block text-[7.5rem] leading-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" aria-hidden>
-            {dishEmoji(card.name, card.category)}
-          </span>
-        </div>
+      <div className="relative flex flex-1 items-center justify-center">
+        {!card.image_url && (
+          <div className="relative">
+            <div className="absolute inset-0 scale-150 rounded-full bg-white/5 blur-2xl" />
+            <span className="relative block text-[7.5rem] leading-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" aria-hidden>
+              {dishEmoji(card.name, card.category)}
+            </span>
+          </div>
+        )}
       </div>
-      <span className="mb-3 w-fit rounded-full bg-white/10 px-3 py-1 text-xs font-medium uppercase tracking-wide text-mute">
+      <span className="relative mb-3 w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-medium uppercase tracking-wide text-white/80 backdrop-blur">
         {CATEGORY_LABEL[card.category] ?? card.category}
       </span>
-      <h2 className="text-3xl font-bold leading-tight">{card.name}</h2>
-      <div className="mt-3 flex flex-wrap gap-2 text-xs text-mute">
+      <h2 className="relative text-3xl font-bold leading-tight drop-shadow">{card.name}</h2>
+      <div className="relative mt-3 flex flex-wrap gap-2 text-xs text-white/70">
         {card.where && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-gold">Today · {card.where}</span>}
         {card.days_served != null && <span>Served {card.days_served} days in the last 2 months</span>}
         {card.likes > 0 && <span>· {card.likes} Terps love it</span>}
       </div>
+      {card.image_url && card.image_credit && (
+        <p className="relative mt-2 truncate text-[10px] text-white/50">{creditLine(card.image_credit)} · stock photo</p>
+      )}
       {card.diet_tags.length > 0 && (
-        <div className="mt-3 flex gap-2">
+        <div className="relative mt-3 flex gap-2">
           {card.diet_tags.map((d) => (
             <span key={d} className="rounded-full border border-green-500/40 px-2 py-0.5 text-xs text-green-400">
               {d}
