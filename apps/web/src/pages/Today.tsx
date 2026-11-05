@@ -27,7 +27,7 @@ import {
   type CheckIn,
   type Profile,
 } from '../lib/data';
-import { cap, defaultMeal, prettyDate } from '../lib/format';
+import { defaultMeal, prettyDate } from '../lib/format';
 import { navigate } from '../lib/router';
 import { pushSupport, usePushSubscribed } from '../lib/push';
 
@@ -48,9 +48,8 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const unrated = dishes.filter((d) => !swipes.has(d.dishId)).length;
 
   const meals = useMemo(() => sortMeals(rows.map((r) => r.meal)), [rows]);
-  const [picked, setPicked] = useState<string>();
   const now = useNow();
-  const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals, now);
+  const meal = defaultMeal(meals, now);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
   const halls = useMemo(
     () => recommendHalls(mealRows.filter((r) => isHighlighted(r, curated)), swipes, filters),
@@ -83,22 +82,6 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
       {menu.error && <p className="text-terp">Couldn't load menus: {(menu.error as Error).message}</p>}
       {menu.data && rows.length === 0 && (
         <p className="rounded-2xl border border-line bg-card p-5 text-mute">No menus posted for today yet.</p>
-      )}
-
-      {meals.length > 0 && (
-        <div className="sticky top-0 z-10 -mx-4 mb-4 bg-ink/95 px-4 py-2 backdrop-blur">
-          <div className="flex gap-2 rounded-xl bg-card p-1">
-            {meals.map((m) => (
-              <button
-                key={m}
-                onClick={() => setPicked(m)}
-                className={`flex-1 rounded-lg py-2 text-sm font-medium ${m === meal ? 'bg-terp text-white' : 'text-mute'}`}
-              >
-                {cap(m)}
-              </button>
-            ))}
-          </div>
-        </div>
       )}
 
       {meal && <Hero signedIn={signedIn} likedCount={likedCount} meal={meal} best={halls[0]} />}
