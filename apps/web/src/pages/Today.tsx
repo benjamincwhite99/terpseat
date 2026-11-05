@@ -136,7 +136,6 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
             <span className="block text-sm font-semibold text-gold">
               {unrated} dish{unrated > 1 ? 'es' : ''} today you haven't rated
             </span>
-            <span className="block text-xs text-mute">Swipe them so we can find more favorites</span>
           </span>
           <span className="text-gold">→</span>
         </button>
@@ -306,7 +305,7 @@ function HallSection({
         <span className="flex-1 truncate text-lg font-semibold">{name}</span>
         {ateHere && <span className="shrink-0 text-xs font-medium text-gold">✓ Ate here</span>}
         <span className={`shrink-0 text-xs ${faves > 0 ? 'text-white' : 'text-mute'}`}>
-          {faves > 0 ? `❤️ ${faves} fave${faves > 1 ? 's' : ''}` : 'no faves'}
+          {faves > 0 ? `${faves} fave${faves > 1 ? 's' : ''}` : 'no faves'}
         </span>
       </button>
 
@@ -329,7 +328,7 @@ function HallSection({
                       className="h-11 w-11 shrink-0 rounded-xl bg-white/5"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">❤️ {title}</p>
+                      <p className="truncate font-semibold">{title}</p>
                       <p className="truncate text-xs text-mute">
                         {versions.filter((v) => v !== title).join(' · ') || r.station}
                       </p>
@@ -511,7 +510,6 @@ function DigestNudge() {
       </span>
       <button onClick={() => navigate('/me')} className="flex-1 text-left">
         <span className="block text-sm font-semibold">Get a heads-up when your favorites are served</span>
-        <span className="block text-xs text-mute">One morning notification, only on days that matter</span>
       </button>
       <button onClick={dismiss} aria-label="Dismiss" className="px-1 text-mute">
         ✕

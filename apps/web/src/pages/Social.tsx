@@ -93,10 +93,6 @@ export function Social({ userId, isAdmin }: { userId?: string; isAdmin: boolean 
           {feed.isFetchingNextPage ? 'Loading…' : 'Older posts'}
         </button>
       )}
-
-      <p className="pb-2 pt-6 text-center text-xs text-mute">
-        Be decent. No names, no harassment. Posts that break the rules get removed.
-      </p>
     </div>
   );
 }
