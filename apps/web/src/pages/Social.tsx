@@ -17,7 +17,8 @@ const MAX = 280;
 
 /** One anonymous campus feed. Posts show only the author's level. */
 export function Social({ userId, profile }: { userId?: string; profile?: Profile }) {
-  const feed = useChatFeed(!!userId);
+  const joined = !!profile?.chat_terms_at;
+  const feed = useChatFeed(!!userId && joined);
   const post = usePostChat();
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState<string>();
@@ -31,6 +32,17 @@ export function Social({ userId, profile }: { userId?: string; profile?: Profile
       </div>
     );
   }
+
+  // The chat stays hidden until the user agrees to the rules.
+  if (!profile) {
+    return (
+      <div className="pt-2">
+        <h1 className="mb-4 text-3xl font-bold">Social</h1>
+        <FeedSkeleton />
+      </div>
+    );
+  }
+  if (!joined) return <ChatRules userId={userId} />;
 
   const messages = feed.data?.pages.flat() ?? [];
   const text = draft.trim();
@@ -46,46 +58,42 @@ export function Social({ userId, profile }: { userId?: string; profile?: Profile
         <p className="text-sm text-mute">Anonymous. Only your level is shown.</p>
       </header>
 
-      {profile && !profile.chat_terms_at ? (
-        <ChatRules userId={userId} />
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+        className="mb-5 rounded-2xl border border-line bg-card p-3"
+      >
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value.slice(0, MAX))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
           }}
-          className="mb-5 rounded-2xl border border-line bg-card p-3"
-        >
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value.slice(0, MAX))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            rows={2}
-            maxLength={MAX}
-            placeholder="What's going on at the dining halls?"
-            aria-label="Message"
-            className="w-full resize-none bg-transparent text-base outline-none placeholder:text-mute"
-          />
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <span className={`text-xs ${draft.length > MAX - 20 ? 'text-gold' : 'text-mute'}`}>
-              {draft.length}/{MAX}
-            </span>
-            {post.error && <span className="flex-1 truncate text-xs text-terp">{(post.error as Error).message}</span>}
-            <button
-              type="submit"
-              disabled={!text || post.isPending}
-              className="rounded-lg bg-terp px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
-            >
-              Post
-            </button>
-          </div>
-        </form>
-      )}
+          rows={2}
+          maxLength={MAX}
+          placeholder="What's going on at the dining halls?"
+          aria-label="Message"
+          className="w-full resize-none bg-transparent text-base outline-none placeholder:text-mute"
+        />
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <span className={`text-xs ${draft.length > MAX - 20 ? 'text-gold' : 'text-mute'}`}>
+            {draft.length}/{MAX}
+          </span>
+          {post.error && <span className="flex-1 truncate text-xs text-terp">{(post.error as Error).message}</span>}
+          <button
+            type="submit"
+            disabled={!text || post.isPending}
+            className="rounded-lg bg-terp px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+          >
+            Post
+          </button>
+        </div>
+      </form>
 
       {notice && (
         <p role="status" className="mb-3 rounded-xl bg-gold/10 px-3 py-2 text-sm text-gold">
@@ -201,33 +209,73 @@ function Message({ m, isAdmin, onNotice }: { m: ChatMessage; isAdmin: boolean; o
   );
 }
 
-/** Shown in place of the composer until the user agrees to the rules (App Store guideline 1.2). */
+const RULES = [
+  { icon: '🍽️', text: 'Keep it about food and campus life.' },
+  { icon: '🙈', text: 'No names, photos or personal info about anyone.' },
+  { icon: '🚫', text: 'No harassment, hate, threats, sexual content or spam.' },
+  { icon: '🛡️', text: 'Rule-breaking posts are removed, and repeat offenders lose posting.' },
+  { icon: '🚩', text: 'Report any post or block its author from its ⋯ menu.' },
+];
+
+/** The whole Social tab until the user agrees to the rules (App Store guideline 1.2). */
 function ChatRules({ userId }: { userId: string }) {
   const accept = useAcceptChatTerms(userId);
+  const [checked, setChecked] = useState(false);
   return (
-    <section className="mb-5 rounded-2xl border border-line bg-card p-4">
-      <h2 className="font-semibold">Chat rules</h2>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mute">
-        <li>Keep it about food and campus life.</li>
-        <li>No names, photos or personal info about anyone.</li>
-        <li>No harassment, hate, threats, sexual content or spam.</li>
-        <li>Posts that break the rules are removed, and repeat offenders lose posting.</li>
-        <li>Use ⋯ on any post to report it or block its author.</li>
-      </ul>
-      {accept.error && <p className="mt-2 text-sm text-terp">{(accept.error as Error).message}</p>}
-      <div className="mt-3 flex items-center gap-3">
-        <button
-          onClick={() => accept.mutate()}
-          disabled={accept.isPending}
-          className="rounded-lg bg-terp px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-        >
-          I agree
-        </button>
-        <button onClick={() => navigate('/terms')} className="text-sm text-mute underline-offset-2 hover:underline">
-          Full terms
-        </button>
-      </div>
-    </section>
+    <div className="pt-2">
+      <h1 className="mb-4 text-3xl font-bold">Social</h1>
+      <section className="overflow-hidden rounded-2xl border border-line bg-card">
+        <div className="bg-gradient-to-br from-terp to-terp-dark px-5 py-6">
+          <p className="text-3xl" aria-hidden>
+            💬
+          </p>
+          <h2 className="mt-2 text-xl font-bold">Join the campus chat</h2>
+          <p className="mt-1 text-sm text-white/85">
+            One anonymous feed for what's good at the dining halls. Other Terps only see your level, never your name.
+          </p>
+        </div>
+        <div className="p-5">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-mute">House rules</h3>
+          <ul className="mt-3 space-y-3">
+            {RULES.map((r) => (
+              <li key={r.text} className="flex gap-3 text-sm">
+                <span className="w-5 shrink-0 text-center" aria-hidden>
+                  {r.icon}
+                </span>
+                <span>{r.text}</span>
+              </li>
+            ))}
+          </ul>
+          <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 text-sm">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => setChecked(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-terp)]"
+            />
+            <span className="text-mute">
+              I agree to the chat rules and the{' '}
+              <button
+                type="button"
+                onClick={() => navigate('/terms')}
+                className="text-white underline underline-offset-2"
+              >
+                Terms of Service
+              </button>
+              .
+            </span>
+          </label>
+          {accept.error && <p className="mt-3 text-sm text-terp">{(accept.error as Error).message}</p>}
+          <button
+            onClick={() => accept.mutate()}
+            disabled={!checked || accept.isPending}
+            className="mt-4 w-full rounded-xl bg-terp py-3 font-semibold text-white transition-opacity disabled:opacity-40"
+          >
+            {accept.isPending ? 'Joining…' : 'Join the chat'}
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { navigate, useRoute, type Route } from './lib/router';
 import { useSession } from './lib/session';
 import { Today } from './pages/Today';
 import { Me } from './pages/Me';
+import { XpToast } from './components/XpToast';
 import { Bone, FeedSkeleton, StatsSkeleton, SwipeSkeleton, TodaySkeleton } from './components/Skeleton';
 
 // Loaded on first visit to keep the Today screen's JS small (Swipe pulls in the
@@ -89,6 +90,8 @@ export function App() {
           )}
         </Suspense>
       </main>
+
+      <XpToast userId={userId} />
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 border-t border-line bg-ink/95 backdrop-blur">
         <div className="mx-auto flex max-w-lg">

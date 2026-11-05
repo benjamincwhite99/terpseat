@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { localDate, type MenuRow, type PhotoCredit } from '@terpseat/shared';
 import { publicDb, SCHOOL, supabase, TIMEZONE } from './supabase';
+import { xpMayHaveChanged } from './xp-events';
 
 export const todayISO = () => localDate(new Date(), TIMEZONE);
 
@@ -104,6 +105,7 @@ export function useSwipe(userId: string | undefined) {
       return { prev };
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['swipes', userId], ctx.prev),
+    onSuccess: xpMayHaveChanged,
   });
 }
 
@@ -327,6 +329,7 @@ export function useCheckIn(userId: string | undefined) {
   return useMutation({
     mutationFn: async ({ hallId, meal, dishIds }: { hallId: string; meal: string; dishIds: string[] }) =>
       unwrap(await supabase.rpc('check_in', { p_hall_id: hallId, p_meal: meal, p_dish_ids: dishIds })),
+    onSuccess: xpMayHaveChanged,
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['checkins', userId] });
       qc.invalidateQueries({ queryKey: ['stats', userId] });
@@ -409,12 +412,13 @@ export interface Stats {
   top_dishes: { name: string; times: number }[];
 }
 
+export const statsQuery = (userId: string | undefined) => ({
+  queryKey: ['stats', userId],
+  queryFn: async () => unwrap(await supabase.rpc('my_stats')) as Stats,
+});
+
 export function useStats(userId: string | undefined) {
-  return useQuery({
-    queryKey: ['stats', userId],
-    enabled: !!userId,
-    queryFn: async () => unwrap(await supabase.rpc('my_stats')) as Stats,
-  });
+  return useQuery({ ...statsQuery(userId), enabled: !!userId });
 }
 
 // ── Anonymous chat ───────────────────────────────────────────────────────────

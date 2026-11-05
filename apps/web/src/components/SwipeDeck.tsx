@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
 import { creditLine, dishEmoji } from '@terpseat/shared';
 import type { DeckFood } from '../lib/data';
 import { DishImage } from './DishImage';
+import { haptic } from '../lib/haptics';
 import { CATEGORY_LABEL } from '../lib/format';
 
 const THRESHOLD = 110;
@@ -26,14 +27,24 @@ function TopCard({ card, onSwipe }: { card: DeckFood; onSwipe: (liked: boolean) 
   const likeOpacity = useTransform(x, [20, THRESHOLD], [0, 1]);
   const nopeOpacity = useTransform(x, [-THRESHOLD, -20], [1, 0]);
   const [leaving, setLeaving] = useState(false);
+  // Which side of the threshold the drag is on, so crossing it ticks once.
+  const zone = useRef<-1 | 0 | 1>(0);
 
   const fling = (liked: boolean) => {
     if (leaving) return;
     setLeaving(true);
+    haptic('swipe');
     animate(x, liked ? 520 : -520, { duration: 0.25 }).then(() => onSwipe(liked));
   };
 
+  const onDrag = (_: unknown, info: PanInfo) => {
+    const z = info.offset.x > THRESHOLD ? 1 : info.offset.x < -THRESHOLD ? -1 : 0;
+    if (z !== zone.current && z !== 0) haptic('tick');
+    zone.current = z;
+  };
+
   const onDragEnd = (_: unknown, info: PanInfo) => {
+    zone.current = 0;
     if (info.offset.x > THRESHOLD || info.velocity.x > 600) fling(true);
     else if (info.offset.x < -THRESHOLD || info.velocity.x < -600) fling(false);
     else animate(x, 0, { type: 'spring', stiffness: 400, damping: 30 });
@@ -46,6 +57,7 @@ function TopCard({ card, onSwipe }: { card: DeckFood; onSwipe: (liked: boolean) 
         style={{ x, rotate }}
         drag="x"
         dragMomentum={false}
+        onDrag={onDrag}
         onDragEnd={onDragEnd}
       >
         <Card card={card}>
