@@ -49,6 +49,8 @@ beforeAll(async () => {
       on public.profiles to authenticated;
     insert into auth.users (id) values ('${ALICE}'), ('${BOB}'), ('${CAROL}'), ('${ADMIN}');
     update profiles set is_admin = true where user_id = '${ADMIN}';
+    -- Chat rules accepted (covered in app_store_safety.test.ts).
+    update profiles set chat_terms_at = now();
     insert into foods (school_id, key, name, category_auto)
       select id, k, n, 'entree' from schools,
         (values ('orange chicken', 'Orange Chicken'), ('pad thai', 'Pad Thai')) v(k, n);

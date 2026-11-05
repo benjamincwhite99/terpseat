@@ -58,8 +58,10 @@ export function Privacy() {
       </p>
       <H>Deleting your data</H>
       <p>
-        Email <a className="text-terp underline" href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address you signed in
-        with and we'll delete your account and everything linked to it within 30 days. You can remove individual
+        Delete your account any time in Settings → Account → Delete account. That immediately erases your account and
+        everything linked to it. You can also email{' '}
+        <a className="text-terp underline" href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address you signed in with
+        and we'll do it for you within 30 days. You can remove individual
         favorites any time in Settings, undo a check-in on the Today tab, and delete your own Social posts.
       </p>
       <H>Changes</H>
@@ -91,8 +93,10 @@ export function Terms() {
       <H>Social posts</H>
       <p>
         Posts are anonymous to other users, not to us. Don't post harassment, hate, threats, other people's personal
-        information, spam, or anything illegal. Posts that collect enough reports are hidden automatically, and we may
-        remove any post and block an account from posting.
+        information, sexual content, spam, or anything illegal. You must agree to these rules before posting. Anyone can
+        report a post or block its author from the ⋯ menu. Reported posts are hidden for the reporter right away, posts
+        that collect enough reports are hidden for everyone, and we review reports within 24 hours. We may remove any
+        post and block an account from posting.
       </p>
       <H>Photos</H>
       <p>

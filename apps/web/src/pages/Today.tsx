@@ -20,6 +20,8 @@ import {
   todayISO,
   useCheckIn,
   useCheckIns,
+  useDishRatings,
+  useRateDish,
   useCurated,
   useMenu,
   useSwipes,
@@ -28,6 +30,7 @@ import {
   type Profile,
 } from '../lib/data';
 import { defaultMeal, prettyDate } from '../lib/format';
+import { TodaySkeleton } from '../components/Skeleton';
 import { navigate } from '../lib/router';
 import { pushSupport, usePushSubscribed } from '../lib/push';
 
@@ -78,7 +81,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
         </h1>
       </header>
 
-      {menu.isLoading && <p className="text-mute">Loading today's menus…</p>}
+      {menu.isLoading && <TodaySkeleton />}
       {menu.error && <p className="text-terp">Couldn't load menus: {(menu.error as Error).message}</p>}
       {menu.data && rows.length === 0 && (
         <p className="rounded-2xl border border-line bg-card p-5 text-mute">No menus posted for today yet.</p>
@@ -269,6 +272,7 @@ function HallSection({
   ];
   const faves = liked.length;
   const ateHere = checkIn?.hall_id === hallId;
+  const ratings = useDishRatings(date).data;
 
   return (
     <section className="mb-3 overflow-hidden rounded-2xl border border-line bg-card">
@@ -316,6 +320,7 @@ function HallSection({
                         {versions.filter((v) => v !== title).join(' · ') || r.station}
                       </p>
                     </div>
+                    <CrowdRating rating={ratings?.get(`${hallId}|${meal}|${r.dish_id}`)} />
                     {r.likes > 0 && <span className="shrink-0 text-xs text-mute">♥ {r.likes}</span>}
                   </li>
                 );
@@ -360,6 +365,16 @@ function HallSection({
   );
 }
 
+/** Today's thumbs from everyone who ate this dish here for this meal. */
+function CrowdRating({ rating }: { rating?: { ups: number; downs: number } }) {
+  if (!rating || rating.ups + rating.downs === 0) return null;
+  return (
+    <span className="shrink-0 text-xs text-mute" title="Ratings from people who ate here today">
+      {[rating.ups > 0 && `👍 ${rating.ups}`, rating.downs > 0 && `👎 ${rating.downs}`].filter(Boolean).join(' ')}
+    </span>
+  );
+}
+
 /** "I ate here": one check-in per meal, with the featured dishes the user had. Feeds Stats and XP. */
 function CheckInPanel({
   userId,
@@ -380,6 +395,7 @@ function CheckInPanel({
 }) {
   const save = useCheckIn(userId);
   const undo = useUndoCheckIn(userId);
+  const rate = useRateDish(userId, date);
   const ateHere = checkIn?.hall_id === hallId;
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -400,21 +416,53 @@ function CheckInPanel({
 
   if (!editing) {
     return ateHere ? (
-      <div className="mt-4 flex items-center gap-2 rounded-xl bg-gold/10 px-3 py-2 text-sm">
-        <span className="flex-1 text-gold">
-          ✓ You ate here for {meal}
-          {checkIn.dish_ids.length > 0 && ` · ${checkIn.dish_ids.length} dish${checkIn.dish_ids.length > 1 ? 'es' : ''}`}
-        </span>
-        <button onClick={start} className="text-mute underline-offset-2 hover:underline">
-          Edit
-        </button>
-        <button
-          onClick={() => undo.mutate({ date, meal })}
-          disabled={undo.isPending}
-          className="text-mute underline-offset-2 hover:underline"
-        >
-          Undo
-        </button>
+      <div className="mt-4 rounded-xl bg-gold/10 px-3 py-2 text-sm">
+        <div className="flex items-center gap-2">
+          <span className="flex-1 text-gold">
+            ✓ You ate here for {meal}
+            {checkIn.dish_ids.length > 0 && ` · ${checkIn.dish_ids.length} dish${checkIn.dish_ids.length > 1 ? 'es' : ''}`}
+          </span>
+          <button onClick={start} className="text-mute underline-offset-2 hover:underline">
+            Edit
+          </button>
+          <button
+            onClick={() => undo.mutate({ date, meal })}
+            disabled={undo.isPending}
+            className="text-mute underline-offset-2 hover:underline"
+          >
+            Undo
+          </button>
+        </div>
+        {checkIn.dish_ids.length > 0 && (
+          <ul className="mt-2 space-y-1 border-t border-gold/20 pt-2">
+            {dishes
+              .filter((r) => checkIn.dish_ids.includes(r.dish_id!))
+              .map((r) => {
+                const mine = checkIn.dish_ratings?.find((x) => x.dish_id === r.dish_id)?.liked;
+                const tap = (liked: boolean) =>
+                  rate.mutate({ meal, dishId: r.dish_id!, liked: mine === liked ? null : liked });
+                return (
+                  <li key={r.dish_id} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">How was the {titleOf(r)}?</span>
+                    {([true, false] as const).map((liked) => (
+                      <button
+                        key={String(liked)}
+                        onClick={() => tap(liked)}
+                        aria-label={liked ? 'Good' : 'Not good'}
+                        aria-pressed={mine === liked}
+                        className={`rounded-full border px-2.5 py-0.5 ${
+                          mine === liked ? 'border-gold bg-gold/20' : 'border-line opacity-60'
+                        }`}
+                      >
+                        {liked ? '👍' : '👎'}
+                      </button>
+                    ))}
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        {rate.error && <p className="mt-1 text-terp">{(rate.error as Error).message}</p>}
       </div>
     ) : (
       <button

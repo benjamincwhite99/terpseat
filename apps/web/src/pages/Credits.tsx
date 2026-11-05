@@ -1,6 +1,7 @@
 import { creditLine } from '@terpseat/shared';
 import { photoSrc } from '../lib/photos';
 import { usePhotoCredits } from '../lib/data';
+import { ListSkeleton } from '../components/Skeleton';
 
 /** Attribution for every dish photo (required by CC BY / BY-SA). */
 export function Credits() {
@@ -14,7 +15,7 @@ export function Credits() {
           their work under free licenses.
         </p>
       </header>
-      {credits.isLoading && <p className="text-mute">Loading…</p>}
+      {credits.isLoading && <ListSkeleton rows={8} />}
       <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
         {(credits.data ?? []).map((c) => (
           <li key={c.imageUrl} className="flex items-center gap-3 px-3 py-2">

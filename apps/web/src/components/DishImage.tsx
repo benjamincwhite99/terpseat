@@ -19,7 +19,9 @@ export function DishImage({
   width?: number;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   if (imageUrl && !failed) {
+    // Shimmer until the photo arrives, then fade it in.
     return (
       <img
         src={photoSrc(imageUrl, width)}
@@ -27,8 +29,9 @@ export function DishImage({
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        className={`object-cover ${className}`}
+        className={`object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'skeleton opacity-90'} ${className}`}
       />
     );
   }

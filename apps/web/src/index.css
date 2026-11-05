@@ -31,3 +31,27 @@ body {
 .pt-safe {
   padding-top: max(env(safe-area-inset-top), 0.75rem);
 }
+
+/* Loading skeletons: a soft highlight sweeping across placeholder shapes. */
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.skeleton {
+  background-color: var(--color-card);
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.06) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.skeleton-on-card {
+  background-color: var(--color-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

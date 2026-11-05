@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   useCurateList,
   useRenameDish,
+  useReportedChat,
+  useResolveReport,
   useReviewQueue,
   useSetCategory,
   useSetFeatured,
@@ -12,7 +14,9 @@ import { Photos } from './AdminPhotos';
 import { CATEGORY_LABEL } from '../lib/format';
 
 const CHOICES = ['entree', 'side', 'dessert', 'drink', 'plain_side', 'topping'] as const;
-type Tab = 'curate' | 'photos' | 'new';
+type Tab = 'curate' | 'photos' | 'new' | 'reports';
+
+const TAB_LABEL: Record<Tab, string> = { curate: 'Curate', photos: 'Photos', new: 'New foods', reports: 'Reports' };
 
 export function Admin({ isAdmin }: { isAdmin: boolean }) {
   const [tab, setTab] = useState<Tab>('curate');
@@ -22,17 +26,17 @@ export function Admin({ isAdmin }: { isAdmin: boolean }) {
     <div className="pt-2">
       <h1 className="mb-3 text-3xl font-bold">Admin</h1>
       <div className="mb-4 flex gap-2 rounded-xl bg-card p-1">
-        {(['curate', 'photos', 'new'] as const).map((t) => (
+        {(['curate', 'photos', 'new', 'reports'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`flex-1 rounded-lg py-2 text-sm font-medium ${t === tab ? 'bg-terp text-white' : 'text-mute'}`}
           >
-            {t === 'curate' ? 'Curate' : t === 'photos' ? 'Photos' : 'New foods'}
+            {TAB_LABEL[t]}
           </button>
         ))}
       </div>
-      {tab === 'curate' ? <Curate /> : tab === 'photos' ? <Photos /> : <NewFoods />}
+      {tab === 'curate' ? <Curate /> : tab === 'photos' ? <Photos /> : tab === 'new' ? <NewFoods /> : <Reports />}
     </div>
   );
 }
@@ -312,6 +316,65 @@ function GroupEditor({
         <button className="rounded-lg bg-terp px-3 text-white">Move</button>
       </form>
       {(setDish.error || rename.error) && <p className="text-terp">{((setDish.error ?? rename.error) as Error).message}</p>}
+    </div>
+  );
+}
+
+// ── Reports: reported chat posts ─────────────────────────────────────────────
+
+function Reports() {
+  const reported = useReportedChat(true);
+  const resolve = useResolveReport();
+
+  return (
+    <div>
+      <p className="mb-3 text-sm text-mute">
+        Chat posts people reported. Three reports hide a post automatically. The App Store expects reports to be handled
+        within a day.
+      </p>
+      {reported.isLoading && <p className="text-mute">Loading…</p>}
+      {reported.error && <p className="text-terp">{(reported.error as Error).message}</p>}
+      {resolve.error && <p className="mb-2 text-terp">{(resolve.error as Error).message}</p>}
+      {reported.data?.length === 0 && (
+        <div className="rounded-2xl border border-line bg-card p-6 text-center">
+          <p className="text-4xl">✅</p>
+          <p className="mt-2 font-semibold">No reports</p>
+        </div>
+      )}
+      <ul className="space-y-3">
+        {reported.data?.map((r) => (
+          <li key={r.id} className="rounded-2xl border border-line bg-card p-4">
+            <p className="mb-1 text-xs text-mute">
+              {r.reports} report{r.reports > 1 ? 's' : ''} · {r.hidden ? 'hidden for everyone' : 'still visible'} ·
+              posted {new Date(r.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+            </p>
+            <p className="whitespace-pre-wrap break-words">{r.body}</p>
+            <div className="mt-3 flex gap-2 text-sm">
+              <button
+                onClick={() => resolve.mutate({ id: r.id, action: 'remove' })}
+                disabled={resolve.isPending}
+                className="flex-1 rounded-lg bg-terp py-2 font-semibold text-white disabled:opacity-50"
+              >
+                Remove
+              </button>
+              <button
+                onClick={() => resolve.mutate({ id: r.id, action: 'ban' })}
+                disabled={resolve.isPending}
+                className="flex-1 rounded-lg border border-terp py-2 text-terp disabled:opacity-50"
+              >
+                Remove + ban
+              </button>
+              <button
+                onClick={() => resolve.mutate({ id: r.id, action: 'keep' })}
+                disabled={resolve.isPending}
+                className="flex-1 rounded-lg border border-line py-2 text-mute disabled:opacity-50"
+              >
+                Keep
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { SignInCard } from '../components/SignInCard';
-import { useLikedDishes, useUnswipe, useUpdateProfile, type Profile } from '../lib/data';
+import { deleteMyAccount, useLikedDishes, useUnblockAll, useUnswipe, useUpdateProfile, type Profile } from '../lib/data';
 import { ALLERGENS, allergenLabel, DIETS } from '../lib/format';
 import { signOut } from '../lib/session';
 import { navigate } from '../lib/router';
@@ -90,6 +90,8 @@ function Profile({ session, profile }: { session: Session; profile: Profile }) {
         </ul>
       </section>
 
+      <AccountSection />
+
       <footer className="flex justify-center gap-4 pb-4 text-xs text-mute">
         <button onClick={() => navigate('/privacy')}>Privacy</button>
         <button onClick={() => navigate('/terms')}>Terms</button>
@@ -97,6 +99,79 @@ function Profile({ session, profile }: { session: Session; profile: Profile }) {
         <a href="mailto:benjamincwhite99@gmail.com">Contact</a>
       </footer>
     </div>
+  );
+}
+
+/** Unblock chat authors, and delete the account (App Store guideline 5.1.1(v)). */
+function AccountSection() {
+  const unblock = useUnblockAll();
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const remove = async () => {
+    setDeleting(true);
+    setError(undefined);
+    try {
+      await deleteMyAccount();
+      await signOut();
+      navigate('/');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-line bg-card p-4">
+      <h2 className="mb-3 font-semibold">Account</h2>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="text-mute">
+          {unblock.isSuccess
+            ? `Unblocked ${unblock.data} ${unblock.data === 1 ? 'person' : 'people'}.`
+            : 'People you blocked in the chat'}
+        </span>
+        <button
+          onClick={() => unblock.mutate()}
+          disabled={unblock.isPending}
+          className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-mute disabled:opacity-50"
+        >
+          Unblock all
+        </button>
+      </div>
+
+      <div className="mt-4 border-t border-line pt-4">
+        {!confirming ? (
+          <button onClick={() => setConfirming(true)} className="text-sm font-medium text-terp">
+            Delete account
+          </button>
+        ) : (
+          <div className="rounded-xl border border-terp/40 bg-terp/5 p-3 text-sm">
+            <p className="font-semibold">Delete your account?</p>
+            <p className="mt-1 text-mute">
+              This permanently erases your favorites, check-ins, ratings, stats and chat posts. It can't be undone.
+            </p>
+            {error && <p className="mt-2 text-terp">{error}</p>}
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={remove}
+                disabled={deleting}
+                className="flex-1 rounded-lg bg-terp py-2 font-semibold text-white disabled:opacity-50"
+              >
+                {deleting ? 'Deleting…' : 'Delete forever'}
+              </button>
+              <button
+                onClick={() => setConfirming(false)}
+                disabled={deleting}
+                className="rounded-lg border border-line px-4 py-2 text-mute"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

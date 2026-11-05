@@ -13,6 +13,8 @@ export interface Profile {
   notify_hour: number;
   onboarded_at: string | null;
   is_admin: boolean;
+  /** When the user agreed to the chat rules; null = not yet (can't post). */
+  chat_terms_at: string | null;
 }
 
 /** A swipe card: one dish (which may cover several menu items). */
@@ -52,7 +54,7 @@ export function useProfile(userId: string | undefined) {
       unwrap(
         await supabase
           .from('profiles')
-          .select('user_id, display_name, diet_prefs, hidden_allergens, notify_enabled, notify_hour, onboarded_at, is_admin')
+          .select('user_id, display_name, diet_prefs, hidden_allergens, notify_enabled, notify_hour, onboarded_at, is_admin, chat_terms_at')
           .eq('user_id', userId!)
           .single(),
       ) as Profile,
@@ -62,7 +64,7 @@ export function useProfile(userId: string | undefined) {
 export function useUpdateProfile(userId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<Omit<Profile, 'user_id' | 'is_admin'>>) =>
+    mutationFn: async (patch: Partial<Omit<Profile, 'user_id' | 'is_admin' | 'chat_terms_at'>>) =>
       unwrap(await supabase.from('profiles').update(patch).eq('user_id', userId!).select().single()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['profile', userId] }),
   });
@@ -304,6 +306,8 @@ export interface CheckIn {
   hall_id: string;
   meal: string;
   dish_ids: string[];
+  /** The user's thumbs up/down for dishes in this check-in. */
+  dish_ratings: { dish_id: string; liked: boolean }[];
 }
 
 /** The user's check-ins for one day (at most one per meal). */
@@ -313,7 +317,7 @@ export function useCheckIns(userId: string | undefined, date: string) {
     enabled: !!userId,
     queryFn: async () =>
       unwrap(
-        await supabase.from('checkins').select('hall_id, meal, dish_ids').eq('date', date),
+        await supabase.from('checkins').select('hall_id, meal, dish_ids, dish_ratings(dish_id, liked)').eq('date', date),
       ) as CheckIn[],
   });
 }
@@ -339,6 +343,57 @@ export function useUndoCheckIn(userId: string | undefined) {
       qc.invalidateQueries({ queryKey: ['checkins', userId] });
       qc.invalidateQueries({ queryKey: ['stats', userId] });
     },
+  });
+}
+
+/** Thumbs up/down for a dish from today's check-in; liked null clears it. */
+export function useRateDish(userId: string | undefined, date: string) {
+  const qc = useQueryClient();
+  const key = ['checkins', userId, date];
+  return useMutation({
+    mutationFn: async ({ meal, dishId, liked }: { meal: string; dishId: string; liked: boolean | null }) =>
+      unwrap(await supabase.rpc('rate_dish', { p_meal: meal, p_dish_id: dishId, p_liked: liked })),
+    // Show the tap right away; the refetch below corrects it if the save failed.
+    onMutate: async ({ meal, dishId, liked }) => {
+      await qc.cancelQueries({ queryKey: key });
+      qc.setQueryData<CheckIn[]>(key, (old) =>
+        old?.map((c) =>
+          c.meal !== meal
+            ? c
+            : {
+                ...c,
+                dish_ratings: [
+                  ...c.dish_ratings.filter((r) => r.dish_id !== dishId),
+                  ...(liked === null ? [] : [{ dish_id: dishId, liked }]),
+                ],
+              },
+        ),
+      );
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: key });
+      qc.invalidateQueries({ queryKey: ['dish-ratings', date] });
+    },
+  });
+}
+
+export interface DishRating {
+  hall_id: string;
+  meal: string;
+  dish_id: string;
+  ups: number;
+  downs: number;
+}
+
+/** Everyone's thumbs up/down for one day, keyed by `hall|meal|dish`. Counts only. */
+export function useDishRatings(date: string) {
+  return useQuery({
+    queryKey: ['dish-ratings', date],
+    queryFn: async () => {
+      const rows = unwrap(await publicDb.rpc('dish_ratings_for_day', { p_date: date })) as DishRating[];
+      return new Map(rows.map((r) => [`${r.hall_id}|${r.meal}|${r.dish_id}`, r]));
+    },
+    staleTime: 60_000,
   });
 }
 
@@ -413,6 +468,80 @@ export function useChatAction() {
 }
 
 type ChatPages = { pages: ChatMessage[][]; pageParams: unknown[] };
+
+export function useAcceptChatTerms(userId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('accept_chat_terms')) as string,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['profile', userId] }),
+  });
+}
+
+/** Report a post (hidden for you now; three reports hide it for everyone) or block its author. */
+export function useFlagChat() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: 'report' | 'block' }) =>
+      unwrap(await supabase.rpc(action === 'report' ? 'report_chat' : 'block_chat_author', { p_id: id })),
+    onMutate: ({ id, action }) => {
+      const prev = qc.getQueryData<ChatPages>(['chat']);
+      // Blocking hides the author's other posts too; the refetch below takes care of those.
+      if (prev && action === 'report')
+        qc.setQueryData<ChatPages>(['chat'], { ...prev, pages: prev.pages.map((p) => p.filter((m) => m.id !== id)) });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['chat'], ctx.prev),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['chat'] }),
+  });
+}
+
+export function useUnblockAll() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('unblock_all_chat')) as number,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['chat'] }),
+  });
+}
+
+export interface ReportedPost {
+  id: number;
+  body: string;
+  reports: number;
+  hidden: boolean;
+  created_at: string;
+  last_report_at: string;
+}
+
+/** Admin: posts with reports, newest report first. */
+export function useReportedChat(enabled: boolean) {
+  return useQuery({
+    queryKey: ['reported-chat'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('reported_chat')) as ReportedPost[],
+  });
+}
+
+/** Admin: act on a reported post — keep it up, remove it, or remove it and ban the author. */
+export function useResolveReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: 'keep' | 'remove' | 'ban' }) =>
+      unwrap(
+        action === 'keep'
+          ? await supabase.rpc('dismiss_chat_reports', { p_id: id })
+          : await supabase.rpc('remove_chat', { p_id: id, p_ban: action === 'ban' }),
+      ),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['reported-chat'] });
+      qc.invalidateQueries({ queryKey: ['chat'] });
+    },
+  });
+}
+
+/** Permanently deletes the signed-in user and everything tied to them. */
+export async function deleteMyAccount() {
+  unwrap(await supabase.rpc('delete_my_account'));
+}
 
 /** Optimistic like/unlike on a chat post. */
 export function useLikeChat() {

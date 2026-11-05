@@ -3,6 +3,7 @@ import { SignInCard } from '../components/SignInCard';
 import { useStats } from '../lib/data';
 import { cap } from '../lib/format';
 import { navigate } from '../lib/router';
+import { StatsSkeleton } from '../components/Skeleton';
 
 export function Stats({ userId }: { userId?: string }) {
   const stats = useStats(userId);
@@ -15,7 +16,7 @@ export function Stats({ userId }: { userId?: string }) {
       </div>
     );
   }
-  if (stats.isLoading) return <p className="pt-8 text-mute">Loading…</p>;
+  if (stats.isLoading) return <StatsSkeleton />;
   if (stats.error || !stats.data) {
     return <p className="pt-8 text-terp">Couldn't load stats: {(stats.error as Error | null)?.message}</p>;
   }

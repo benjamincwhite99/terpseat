@@ -4,6 +4,7 @@ import { navigate, useRoute, type Route } from './lib/router';
 import { useSession } from './lib/session';
 import { Today } from './pages/Today';
 import { Me } from './pages/Me';
+import { Bone, FeedSkeleton, StatsSkeleton, SwipeSkeleton, TodaySkeleton } from './components/Skeleton';
 
 // Loaded on first visit to keep the Today screen's JS small (Swipe pulls in the
 // animation library; Admin and the text pages are rarely opened).
@@ -14,6 +15,39 @@ const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin
 const Credits = lazy(() => import('./pages/Credits').then((m) => ({ default: m.Credits })));
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })));
+
+/** Placeholder while sign-in or a page's code loads, shaped like that page. */
+function RouteSkeleton({ route }: { route: Route }) {
+  const title = (w: string) => <Bone className={`mb-5 mt-2 h-9 ${w}`} />;
+  switch (route) {
+    case '/':
+      return (
+        <>
+          <Bone className="mb-2 h-4 w-32" />
+          {title('w-40')}
+          <TodaySkeleton />
+        </>
+      );
+    case '/swipe':
+      return (
+        <>
+          {title('w-48')}
+          <SwipeSkeleton />
+        </>
+      );
+    case '/social':
+      return (
+        <>
+          {title('w-28')}
+          <FeedSkeleton />
+        </>
+      );
+    case '/stats':
+      return <StatsSkeleton />;
+    default:
+      return null;
+  }
+}
 
 export function App() {
   const route = useRoute();
@@ -33,11 +67,11 @@ export function App() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
       <main className="flex-1 px-4 pb-24 pt-safe">
-        <Suspense fallback={null}>
-          {loading ? null : route === '/swipe' ? (
+        <Suspense fallback={<RouteSkeleton route={route} />}>
+          {loading ? <RouteSkeleton route={route} /> : route === '/swipe' ? (
             <Swipe userId={userId} profile={profile.data} />
           ) : route === '/social' ? (
-            <Social userId={userId} isAdmin={!!profile.data?.is_admin} />
+            <Social userId={userId} profile={profile.data} />
           ) : route === '/stats' ? (
             <Stats userId={userId} />
           ) : route === '/me' ? (

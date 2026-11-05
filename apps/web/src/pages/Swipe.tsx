@@ -13,6 +13,7 @@ import {
   type Profile,
 } from '../lib/data';
 import { navigate } from '../lib/router';
+import { SwipeSkeleton } from '../components/Skeleton';
 
 export function Swipe({ userId, profile }: { userId?: string; profile?: Profile }) {
   if (!userId) {
@@ -95,7 +96,7 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
       </header>
 
       {loading ? (
-        <p className="text-mute">Loading…</p>
+        <SwipeSkeleton />
       ) : cards.length > 0 ? (
         <>
           <SwipeDeck cards={cards} onSwipe={(c, liked) => swipe.mutate({ dishId: c.dish_id, liked })} />
