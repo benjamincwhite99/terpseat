@@ -3,7 +3,7 @@ import { navigate } from '../lib/router';
 
 export function SignInCard({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-5">
+    <div className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-5">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mt-1 text-sm text-mute">{body}</p>
       <button

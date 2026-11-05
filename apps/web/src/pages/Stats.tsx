@@ -11,7 +11,7 @@ export function Stats({ userId }: { userId?: string }) {
   if (!userId) {
     return (
       <div className="pt-8">
-        <h1 className="mb-4 text-3xl font-bold">Stats</h1>
+        <h1 className="mb-4 text-[34px] font-bold tracking-tight">Stats</h1>
         <SignInCard title="Track your dining" body="Check in at the halls to level up and see what you eat most." />
       </div>
     );
@@ -28,7 +28,7 @@ export function Stats({ userId }: { userId?: string }) {
 
   return (
     <div className="space-y-5 pt-2">
-      <h1 className="text-3xl font-bold">Stats</h1>
+      <h1 className="text-[34px] font-bold tracking-tight">Stats</h1>
 
       <section className="rounded-2xl bg-gradient-to-br from-terp to-terp-dark p-5 shadow-lg shadow-terp/20">
         <div className="flex items-end justify-between">
@@ -58,7 +58,7 @@ export function Stats({ userId }: { userId?: string }) {
         <Tile value={s.likes} label="Favorites" />
       </div>
 
-      <section className="rounded-2xl border border-line bg-card p-5">
+      <section className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-5">
         <h2 className="mb-3 font-semibold">What you eat most</h2>
         {s.top_dishes.length === 0 ? (
           <Empty />
@@ -77,7 +77,7 @@ export function Stats({ userId }: { userId?: string }) {
         )}
       </section>
 
-      <section className="rounded-2xl border border-line bg-card p-5">
+      <section className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-5">
         <h2 className="mb-3 font-semibold">Favorite hall</h2>
         {s.by_hall.length === 0 ? (
           <Empty />
@@ -96,7 +96,7 @@ export function Stats({ userId }: { userId?: string }) {
       </section>
 
       {meals.length > 0 && (
-        <section className="rounded-2xl border border-line bg-card p-5">
+        <section className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-5">
           <h2 className="mb-3 font-semibold">By meal</h2>
           <ul className="space-y-2">
             {meals.map(([meal, n]) => (
@@ -121,7 +121,7 @@ export function Stats({ userId }: { userId?: string }) {
 
 function Tile({ value, label }: { value: number; label: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-card p-4">
+    <div className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-4">
       <p className="text-3xl font-bold">{value}</p>
       <p className="text-xs text-mute">{label}</p>
     </div>

@@ -31,7 +31,10 @@ export interface MenuRow {
   dislikes: number;
 }
 
-/** dish_id → liked? (missing = not swiped) */
+/**
+ * dish_id → liked? (missing = not swiped). Favorites picked by search for items
+ * outside the curated dishes are keyed `food:<food_id>` (see `groupKey`).
+ */
 export type SwipeMap = ReadonlyMap<string, boolean>;
 
 export interface Filters {
@@ -62,9 +65,8 @@ export function popularity(likes: number, dislikes: number): number {
 
 export type Tier = 'liked' | 'new' | 'disliked';
 
-export function tierOf(row: Pick<MenuRow, 'dish_id'>, swipes: SwipeMap): Tier {
-  if (!row.dish_id) return 'new';
-  const s = swipes.get(row.dish_id);
+export function tierOf(row: Pick<MenuRow, 'dish_id' | 'food_id'>, swipes: SwipeMap): Tier {
+  const s = swipes.get(groupKey(row));
   return s === true ? 'liked' : s === false ? 'disliked' : 'new';
 }
 
@@ -80,6 +82,11 @@ export const groupKey = (row: Pick<MenuRow, 'dish_id' | 'food_id'>) => row.dish_
  */
 export function isHighlighted(row: Pick<MenuRow, 'is_swipeable' | 'featured'>, curated: boolean): boolean {
   return curated ? row.featured : row.is_swipeable;
+}
+
+/** Shown in main lists: highlighted items, plus anything the user favorited by search. */
+export function isShown(row: Pick<MenuRow, 'is_swipeable' | 'featured' | 'dish_id' | 'food_id'>, curated: boolean, swipes: SwipeMap): boolean {
+  return isHighlighted(row, curated) || tierOf(row, swipes) === 'liked';
 }
 
 const TIER_RANK: Record<Tier, number> = { liked: 0, new: 1, disliked: 2 };
@@ -126,7 +133,8 @@ export function recommendHalls(rows: readonly MenuRow[], swipes: SwipeMap, filte
   const byHall = new Map<string, HallPick>();
   const seen = new Set<string>();
   for (const r of rows) {
-    if (!r.is_swipeable || !passesFilters(r, filters)) continue;
+    if (!passesFilters(r, filters)) continue;
+    if (!r.is_swipeable && tierOf(r, swipes) !== 'liked') continue;
     const dedupe = `${r.hall_id}:${groupKey(r)}`;
     if (seen.has(dedupe)) continue;
     seen.add(dedupe);

@@ -93,20 +93,25 @@ export function App() {
 
       <XpToast userId={userId} />
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 border-t border-line bg-ink/95 backdrop-blur">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 border-t border-white/[0.06] bg-ink/80 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex max-w-lg">
-          {tabs.map((t) => (
-            <button
-              key={t.to}
-              onClick={() => navigate(t.to)}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] ${
-                route === t.to ? 'text-terp' : 'text-mute'
-              }`}
-            >
-              {t.icon}
-              {t.label}
-            </button>
-          ))}
+          {tabs.map((t) => {
+            const active = route === t.to;
+            return (
+              <button
+                key={t.to}
+                onClick={() => navigate(t.to)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 text-[10px] font-medium tracking-wide transition-colors ${
+                  active ? 'text-terp' : 'text-white/45 active:text-white/70'
+                }`}
+              >
+                {active && <span className="absolute top-0 h-0.5 w-6 rounded-full bg-terp" aria-hidden />}
+                {t.icon}
+                {t.label}
+              </button>
+            );
+          })}
         </div>
       </nav>
     </div>

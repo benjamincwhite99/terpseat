@@ -8,7 +8,7 @@
   --color-card: #1a1a1d;
   --color-line: #2a2a2f;
   --color-mute: #9a9aa3;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 
 html,
@@ -21,6 +21,9 @@ body {
   background: var(--color-ink);
   color: #f4f4f5;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overscroll-behavior-y: none;
 }
 

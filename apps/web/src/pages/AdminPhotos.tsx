@@ -23,7 +23,7 @@ export function Photos() {
 
   return (
     <div>
-      <div className="mb-3 rounded-2xl border border-line bg-card p-4 text-sm">
+      <div className="mb-3 rounded-2xl bg-card ring-1 ring-white/[0.06] p-4 text-sm">
         <p>
           <b>
             {withPhoto} / {featured.length}
@@ -42,7 +42,7 @@ export function Photos() {
 
       <ul className="space-y-2">
         {shown.map((item) => (
-          <li key={item.food_id} className="overflow-hidden rounded-2xl border border-line bg-card">
+          <li key={item.food_id} className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06]">
             <button
               onClick={() => setOpen(open === item.food_id ? null : item.food_id)}
               className="flex w-full items-center gap-3 p-3 text-left"
@@ -65,7 +65,7 @@ export function Photos() {
         ))}
       </ul>
       {missingOnly && shown.length === 0 && featured.length > 0 && (
-        <div className="rounded-2xl border border-line bg-card p-6 text-center">
+        <div className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-6 text-center">
           <p className="text-4xl">📸</p>
           <p className="mt-2 font-semibold">Every featured dish has a photo</p>
         </div>

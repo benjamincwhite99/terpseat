@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
 import { creditLine, dishEmoji } from '@terpseat/shared';
 import type { DeckFood } from '../lib/data';
@@ -8,27 +8,55 @@ import { CATEGORY_LABEL } from '../lib/format';
 
 const THRESHOLD = 110;
 
-export function SwipeDeck({ cards, onSwipe }: { cards: DeckFood[]; onSwipe: (card: DeckFood, liked: boolean) => void }) {
+export function SwipeDeck({
+  cards,
+  round,
+  enterFrom,
+  onSwipe,
+  onUndo,
+}: {
+  cards: DeckFood[];
+  /** Bumped on every swipe and undo, so a card that loops back remounts fresh. */
+  round: number;
+  /** After an undo, the card flies back in from the side it left. */
+  enterFrom?: -1 | 1;
+  onSwipe: (card: DeckFood, liked: boolean) => void;
+  onUndo?: () => void;
+}) {
   const top = cards[0];
   const next = cards[1];
   if (!top) return null;
 
   return (
-    <div className="relative mx-auto h-[26rem] w-full max-w-sm select-none">
-      {next && <Card key={next.dish_id} card={next} behind />}
-      <TopCard key={top.dish_id} card={top} onSwipe={(liked) => onSwipe(top, liked)} />
+    <div className="relative mx-auto h-[27rem] w-full max-w-sm select-none">
+      {next && next.dish_id !== top.dish_id && <Card key={`${next.dish_id}:${round}:behind`} card={next} behind />}
+      <TopCard key={`${top.dish_id}:${round}`} card={top} enterFrom={enterFrom} onSwipe={(liked) => onSwipe(top, liked)} onUndo={onUndo} />
     </div>
   );
 }
 
-function TopCard({ card, onSwipe }: { card: DeckFood; onSwipe: (liked: boolean) => void }) {
-  const x = useMotionValue(0);
+function TopCard({
+  card,
+  enterFrom,
+  onSwipe,
+  onUndo,
+}: {
+  card: DeckFood;
+  enterFrom?: -1 | 1;
+  onSwipe: (liked: boolean) => void;
+  onUndo?: () => void;
+}) {
+  const x = useMotionValue(enterFrom ? enterFrom * 520 : 0);
   const rotate = useTransform(x, [-200, 200], [-14, 14]);
   const likeOpacity = useTransform(x, [20, THRESHOLD], [0, 1]);
   const nopeOpacity = useTransform(x, [-THRESHOLD, -20], [1, 0]);
   const [leaving, setLeaving] = useState(false);
   // Which side of the threshold the drag is on, so crossing it ticks once.
   const zone = useRef<-1 | 0 | 1>(0);
+
+  useEffect(() => {
+    if (enterFrom) animate(x, 0, { type: 'spring', stiffness: 300, damping: 28 });
+  }, []);
 
   const fling = (liked: boolean) => {
     if (leaving) return;
@@ -61,28 +89,46 @@ function TopCard({ card, onSwipe }: { card: DeckFood; onSwipe: (liked: boolean) 
         onDragEnd={onDragEnd}
       >
         <Card card={card}>
-          <motion.span style={{ opacity: likeOpacity }} className="absolute left-5 top-5 rotate-[-12deg] rounded-lg border-4 border-green-400 px-3 py-1 text-2xl font-black text-green-400">
+          <motion.span style={{ opacity: likeOpacity }} className="absolute left-5 top-5 z-10 rotate-[-12deg] rounded-lg border-4 border-green-400 px-3 py-1 text-2xl font-black text-green-400">
             YUM
           </motion.span>
-          <motion.span style={{ opacity: nopeOpacity }} className="absolute right-5 top-5 rotate-[12deg] rounded-lg border-4 border-terp px-3 py-1 text-2xl font-black text-terp">
+          <motion.span style={{ opacity: nopeOpacity }} className="absolute right-5 top-5 z-10 rotate-[12deg] rounded-lg border-4 border-terp px-3 py-1 text-2xl font-black text-terp">
             NOPE
           </motion.span>
         </Card>
       </motion.div>
-      <div className="absolute -bottom-20 left-0 right-0 flex justify-center gap-8">
+      <div className="absolute -bottom-[5.5rem] left-0 right-0 flex items-center justify-center gap-6">
         <button
           aria-label="Dislike"
           onClick={() => fling(false)}
-          className="flex h-16 w-16 items-center justify-center rounded-full border border-line bg-card text-2xl text-terp shadow-lg active:scale-95"
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-card text-terp shadow-lg ring-1 ring-white/[0.08] transition-transform active:scale-90"
         >
-          ✕
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden>
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <button
+          aria-label="Undo last swipe"
+          onClick={() => {
+            haptic('tick');
+            onUndo?.();
+          }}
+          disabled={!onUndo || leaving}
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-gold shadow-lg ring-1 ring-white/[0.08] transition-transform active:scale-90 disabled:text-white/20"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M9 14 4 9l5-5" />
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+          </svg>
         </button>
         <button
           aria-label="Like"
           onClick={() => fling(true)}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-terp text-2xl text-white shadow-lg shadow-terp/30 active:scale-95"
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-terp to-terp-dark text-white shadow-lg shadow-terp/30 transition-transform active:scale-90"
         >
-          ♥
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden>
+            <path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10z" />
+          </svg>
         </button>
       </div>
     </>
@@ -116,6 +162,11 @@ function Card({ card, behind, children }: { card: DeckFood; behind?: boolean; ch
         </>
       )}
       {children}
+      {card.previous !== undefined && (
+        <span className="absolute left-1/2 top-5 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-white/90 backdrop-blur">
+          {card.previous ? '♥ You liked this' : '✕ You passed on this'}
+        </span>
+      )}
       <div className="relative flex flex-1 items-center justify-center">
         {!card.image_url && (
           <div className="relative">

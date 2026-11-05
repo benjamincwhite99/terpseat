@@ -3,6 +3,7 @@ import {
   dedupeByDish,
   dishesToday,
   isHighlighted,
+  isShown,
   mealsLabel,
   passesFilters,
   popularity,
@@ -10,6 +11,7 @@ import {
   recommendHalls,
   repeatsMeal,
   sortMeals,
+  tierOf,
   type MenuRow,
 } from '../src/rank';
 
@@ -139,5 +141,22 @@ describe('helpers', () => {
     expect(isHighlighted({ is_swipeable: true, featured: false }, false)).toBe(true);
     expect(isHighlighted({ is_swipeable: true, featured: false }, true)).toBe(false);
     expect(isHighlighted({ is_swipeable: true, featured: true }, true)).toBe(true);
+  });
+});
+
+describe('search favorites', () => {
+  const odd = row({ name: 'Kimchi Fried Rice', hall_id: 'y', dish_id: null, featured: false, food_id: 'kimchi' });
+  const faves = new Map([['food:kimchi', true]]);
+  it('counts an ungrouped item favorited by search as liked', () => {
+    expect(tierOf(odd, faves)).toBe('liked');
+    expect(tierOf(odd, new Map())).toBe('new');
+  });
+  it('shows it in main lists even when the school is curated', () => {
+    expect(isShown(odd, true, faves)).toBe(true);
+    expect(isShown(odd, true, new Map())).toBe(false);
+  });
+  it('scores it in the hall pick', () => {
+    const picks = recommendHalls([odd, row({ name: 'Wings', hall_id: 's' })], faves, none);
+    expect(picks[0]).toMatchObject({ hallId: 'y', favorites: ['Kimchi Fried Rice'] });
   });
 });

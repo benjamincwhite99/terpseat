@@ -24,7 +24,7 @@ export function Admin({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="pt-2">
-      <h1 className="mb-3 text-3xl font-bold">Admin</h1>
+      <h1 className="mb-3 text-[34px] font-bold tracking-tight">Admin</h1>
       <div className="mb-4 flex gap-2 rounded-xl bg-card p-1">
         {(['curate', 'photos', 'new', 'reports'] as const).map((t) => (
           <button
@@ -101,7 +101,7 @@ function Curate() {
           setLimit(PAGE);
         }}
         placeholder="Search dishes… (wings, orange chicken)"
-        className="mb-2 w-full rounded-xl border border-line bg-card px-4 py-3 text-sm outline-none focus:border-terp"
+        className="mb-2 w-full rounded-xl bg-card ring-1 ring-white/[0.06] px-4 py-3 text-sm outline-none focus:border-terp"
       />
 
       <div className="mb-2 flex gap-2 overflow-x-auto pb-1 text-xs">
@@ -133,7 +133,7 @@ function Curate() {
       {list.isLoading && <p className="text-mute">Loading…</p>}
       {list.error && <p className="text-terp">{(list.error as Error).message}</p>}
 
-      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
+      <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06]">
         {filtered.slice(0, limit).map((i) => (
           <li key={i.food_id}>
             <div className="flex items-center gap-3 px-4 py-3">
@@ -192,7 +192,7 @@ function NewFoods() {
       {queue.isLoading && <p className="text-mute">Loading…</p>}
       {queue.error && <p className="text-terp">{(queue.error as Error).message}</p>}
       {queue.data?.length === 0 && (
-        <div className="rounded-2xl border border-line bg-card p-6 text-center">
+        <div className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-6 text-center">
           <p className="text-4xl">✅</p>
           <p className="mt-2 font-semibold">Queue is empty</p>
         </div>
@@ -201,7 +201,7 @@ function NewFoods() {
         {queue.data?.map((f) => {
           const isStarred = starred.has(f.food_id);
           return (
-            <li key={f.food_id} className="rounded-2xl border border-line bg-card p-4">
+            <li key={f.food_id} className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-4">
               <div className="flex items-start gap-3">
                 <button
                   aria-label="Feature"
@@ -274,7 +274,7 @@ function GroupEditor({
             if (renameTo.trim() && renameTo !== item.dish_name) rename.mutate({ dishId: item.dish_id!, name: renameTo }, { onSuccess: onDone });
           }}
         >
-          <input value={renameTo} onChange={(e) => setRenameTo(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-terp" />
+          <input value={renameTo} onChange={(e) => setRenameTo(e.target.value)} className="min-w-0 flex-1 rounded-lg bg-card ring-1 ring-white/[0.06] px-3 py-2 outline-none focus:border-terp" />
           <button className="rounded-lg border border-line px-3">Rename</button>
         </form>
       </div>
@@ -285,7 +285,7 @@ function GroupEditor({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search dishes…"
-          className="mb-2 w-full rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-terp"
+          className="mb-2 w-full rounded-lg bg-card ring-1 ring-white/[0.06] px-3 py-2 outline-none focus:border-terp"
         />
         <div className="flex flex-wrap gap-2">
           {matches.map((d) => (
@@ -311,7 +311,7 @@ function GroupEditor({
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="…or start a new dish named"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-terp"
+          className="min-w-0 flex-1 rounded-lg bg-card ring-1 ring-white/[0.06] px-3 py-2 outline-none focus:border-terp"
         />
         <button className="rounded-lg bg-terp px-3 text-white">Move</button>
       </form>
@@ -336,14 +336,14 @@ function Reports() {
       {reported.error && <p className="text-terp">{(reported.error as Error).message}</p>}
       {resolve.error && <p className="mb-2 text-terp">{(resolve.error as Error).message}</p>}
       {reported.data?.length === 0 && (
-        <div className="rounded-2xl border border-line bg-card p-6 text-center">
+        <div className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-6 text-center">
           <p className="text-4xl">✅</p>
           <p className="mt-2 font-semibold">No reports</p>
         </div>
       )}
       <ul className="space-y-3">
         {reported.data?.map((r) => (
-          <li key={r.id} className="rounded-2xl border border-line bg-card p-4">
+          <li key={r.id} className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-4">
             <p className="mb-1 text-xs text-mute">
               {r.reports} report{r.reports > 1 ? 's' : ''} · {r.hidden ? 'hidden for everyone' : 'still visible'} ·
               posted {new Date(r.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}

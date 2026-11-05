@@ -27,7 +27,7 @@ export function Social({ userId, profile }: { userId?: string; profile?: Profile
   if (!userId) {
     return (
       <div className="pt-8">
-        <h1 className="mb-4 text-3xl font-bold">Social</h1>
+        <h1 className="mb-4 text-[34px] font-bold tracking-tight">Social</h1>
         <SignInCard title="Sign in to join the chat" body="Talk about what's good at the dining halls. Posts are anonymous; only your level shows." />
       </div>
     );
@@ -37,7 +37,7 @@ export function Social({ userId, profile }: { userId?: string; profile?: Profile
   if (!profile) {
     return (
       <div className="pt-2">
-        <h1 className="mb-4 text-3xl font-bold">Social</h1>
+        <h1 className="mb-4 text-[34px] font-bold tracking-tight">Social</h1>
         <FeedSkeleton />
       </div>
     );
@@ -54,7 +54,7 @@ export function Social({ userId, profile }: { userId?: string; profile?: Profile
   return (
     <div className="pt-2">
       <header className="mb-4">
-        <h1 className="text-3xl font-bold">Social</h1>
+        <h1 className="text-[34px] font-bold tracking-tight">Social</h1>
         <p className="text-sm text-mute">Anonymous. Only your level is shown.</p>
       </header>
 
@@ -63,7 +63,7 @@ export function Social({ userId, profile }: { userId?: string; profile?: Profile
           e.preventDefault();
           send();
         }}
-        className="mb-5 rounded-2xl border border-line bg-card p-3"
+        className="mb-5 rounded-2xl bg-card ring-1 ring-white/[0.06] p-3"
       >
         <textarea
           value={draft}
@@ -223,8 +223,8 @@ function ChatRules({ userId }: { userId: string }) {
   const [checked, setChecked] = useState(false);
   return (
     <div className="pt-2">
-      <h1 className="mb-4 text-3xl font-bold">Social</h1>
-      <section className="overflow-hidden rounded-2xl border border-line bg-card">
+      <h1 className="mb-4 text-[34px] font-bold tracking-tight">Social</h1>
+      <section className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06]">
         <div className="bg-gradient-to-br from-terp to-terp-dark px-5 py-6">
           <p className="text-3xl" aria-hidden>
             💬

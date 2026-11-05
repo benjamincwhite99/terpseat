@@ -28,7 +28,7 @@ export function TodaySkeleton() {
       <Bone className="mb-2 h-6 w-44" />
       <div className="mb-6 grid grid-cols-3 gap-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="overflow-hidden rounded-2xl border border-line bg-card">
+          <div key={i} className="overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06]">
             <Bone onCard className="h-20 rounded-none" />
             <div className="p-3">
               <Bone onCard className="h-4 w-full" />
@@ -46,7 +46,7 @@ export function TodaySkeleton() {
 
 function HallRowSkeleton({ open }: { open: boolean }) {
   return (
-    <div className="mb-3 rounded-2xl border border-line bg-card">
+    <div className="mb-3 rounded-2xl bg-card ring-1 ring-white/[0.06]">
       <div className="flex items-center gap-3 px-4 py-3.5">
         <Bone onCard className="h-4 w-4" />
         <Bone onCard className="h-5 flex-1" />
@@ -75,7 +75,7 @@ export function FeedSkeleton({ count = 4 }: { count?: number }) {
   return (
     <Loading label="Loading posts" className="space-y-3">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="rounded-2xl border border-line bg-card p-3">
+        <div key={i} className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-3">
           <div className="flex items-center gap-2">
             <Bone onCard className="h-5 w-12 rounded-full" />
             <Bone onCard className="h-3 w-8" />
@@ -106,13 +106,13 @@ export function StatsSkeleton() {
       </div>
       <div className="grid grid-cols-2 gap-3">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="rounded-2xl border border-line bg-card p-4">
+          <div key={i} className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-4">
             <Bone onCard className="h-7 w-12" />
             <Bone onCard className="mt-2 h-3 w-24" />
           </div>
         ))}
       </div>
-      <div className="space-y-3 rounded-2xl border border-line bg-card p-5">
+      <div className="space-y-3 rounded-2xl bg-card ring-1 ring-white/[0.06] p-5">
         <Bone onCard className="h-5 w-28" />
         {[0, 1, 2].map((i) => (
           <Bone key={i} onCard className="h-3 rounded-full" />
@@ -126,8 +126,8 @@ export function StatsSkeleton() {
 export function SwipeSkeleton() {
   return (
     <Loading label="Loading dishes" className="relative mx-auto h-[26rem] w-full max-w-sm">
-      <div className="absolute inset-x-4 top-3 h-full rounded-3xl border border-line bg-card opacity-50" />
-      <div className="absolute inset-0 overflow-hidden rounded-3xl border border-line bg-card">
+      <div className="absolute inset-x-4 top-3 h-full rounded-3xl bg-card ring-1 ring-white/[0.06] opacity-50" />
+      <div className="absolute inset-0 overflow-hidden rounded-3xl bg-card ring-1 ring-white/[0.06]">
         <Bone onCard className="h-3/4 rounded-none" />
         <div className="p-5">
           <Bone onCard className="h-6 w-3/5" />

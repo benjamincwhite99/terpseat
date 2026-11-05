@@ -3,7 +3,7 @@ import {
   dedupeByDish,
   groupKey,
   dishesToday,
-  isHighlighted,
+  isShown,
   passesFilters,
   rankRows,
   recommendHalls,
@@ -47,7 +47,11 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const hiddenAllergens = profile?.hidden_allergens ?? [];
   const filters: Filters = useMemo(() => ({ dietPrefs, hiddenAllergens }), [dietPrefs.join(), hiddenAllergens.join()]);
 
-  const rows = menu.data ?? [];
+  const hiddenHalls = profile?.hidden_halls ?? [];
+  const rows = useMemo(
+    () => (menu.data ?? []).filter((r) => !hiddenHalls.includes(r.hall_id)),
+    [menu.data, hiddenHalls.join()],
+  );
   const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
   const unrated = dishes.filter((d) => !swipes.has(d.dishId)).length;
 
@@ -56,7 +60,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const meal = defaultMeal(meals, now);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
   const halls = useMemo(
-    () => recommendHalls(mealRows.filter((r) => isHighlighted(r, curated)), swipes, filters),
+    () => recommendHalls(mealRows.filter((r) => isShown(r, curated, swipes)), swipes, filters),
     [mealRows, swipes, curated, filters],
   );
   const likedCount = [...swipes.values()].filter(Boolean).length;
@@ -77,15 +81,15 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
     <div>
       <header className="mb-4">
         <p className="text-sm text-mute">{prettyDate(date)}</p>
-        <h1 className="text-3xl font-bold tracking-tight">
+        <h1 className="text-[34px] font-bold tracking-tight">
           Terps<span className="text-terp">Eat</span>
         </h1>
       </header>
 
       {menu.isLoading && <TodaySkeleton />}
       {menu.error && <p className="text-terp">Couldn't load menus: {(menu.error as Error).message}</p>}
-      {menu.data && rows.length === 0 && (
-        <p className="rounded-2xl border border-line bg-card p-5 text-mute">No menus posted for today yet.</p>
+      {menu.data && menu.data.length === 0 && (
+        <p className="rounded-2xl bg-card ring-1 ring-white/[0.06] p-5 text-mute">No menus posted for today yet.</p>
       )}
 
       {meal && <Hero signedIn={signedIn} likedCount={likedCount} meal={meal} best={halls[0]} />}
@@ -207,7 +211,7 @@ function Trending({ dishes }: { dishes: DishToday[] }) {
       <h2 className="mb-2 text-xl font-semibold">🔥 Terps are loving</h2>
       <div className="grid grid-cols-3 gap-2">
         {top.map((d, i) => (
-          <div key={d.dishId} className="relative overflow-hidden rounded-2xl border border-line bg-card p-3">
+          <div key={d.dishId} className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06] p-3">
             <span className="absolute right-2 top-2 z-10 rounded-full bg-black/60 px-1.5 text-xs font-bold text-white">#{i + 1}</span>
             <DishImage
               name={d.name}
@@ -262,7 +266,7 @@ function HallSection({
   const [showFull, setShowFull] = useState(false);
   const eligible = rows.filter((r) => passesFilters(r, filters));
   const highlighted = rankRows(
-    dedupeByDish(eligible.filter((r) => isHighlighted(r, curated) && tierOf(r, swipes) !== 'disliked')),
+    dedupeByDish(eligible.filter((r) => isShown(r, curated, swipes) && tierOf(r, swipes) !== 'disliked')),
     swipes,
   );
   // The section lists your liked dishes served here this meal; everything else is under "Full menu".
@@ -276,7 +280,7 @@ function HallSection({
   const ratings = useDishRatings(date).data;
 
   return (
-    <section className="mb-3 overflow-hidden rounded-2xl border border-line bg-card">
+    <section className="mb-3 overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06]">
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
         <svg
           viewBox="0 0 24 24"
@@ -538,7 +542,7 @@ function DigestNudge() {
   };
 
   return (
-    <div className="mb-6 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3">
+    <div className="mb-6 flex items-center gap-3 rounded-2xl bg-card ring-1 ring-white/[0.06] px-4 py-3">
       <span className="text-2xl" aria-hidden>
         🔔
       </span>

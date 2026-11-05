@@ -9,14 +9,14 @@ export function Credits() {
   return (
     <article className="space-y-4 pt-2 text-sm text-zinc-300">
       <header>
-        <h1 className="text-3xl font-bold text-white">Photo credits</h1>
+        <h1 className="text-[34px] font-bold tracking-tight text-white">Photo credits</h1>
         <p className="mt-1 text-mute">
           Dish photos are representative stock images, not photos of UMD's food. Thanks to these photographers for sharing
           their work under free licenses.
         </p>
       </header>
       {credits.isLoading && <ListSkeleton rows={8} />}
-      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
+      <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06]">
         {(credits.data ?? []).map((c) => (
           <li key={c.imageUrl} className="flex items-center gap-3 px-3 py-2">
             <img
