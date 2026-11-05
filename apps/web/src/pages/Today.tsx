@@ -7,8 +7,6 @@ import {
   passesFilters,
   rankRows,
   recommendHalls,
-  repeatsMeal,
-  servedKey,
   sortMeals,
   tierOf,
   titleOf,
@@ -54,12 +52,6 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const now = useNow();
   const meal = picked && meals.includes(picked) ? picked : defaultMeal(meals, now);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
-  // Dinner mostly repeats lunch (or brunch), so hall lists only show what's new.
-  const earlierMeal = meal ? repeatsMeal(meal, meals) : undefined;
-  const earlier = useMemo(
-    () => new Set(rows.filter((r) => r.meal === earlierMeal).map(servedKey)),
-    [rows, earlierMeal],
-  );
   const halls = useMemo(
     () => recommendHalls(mealRows.filter((r) => isHighlighted(r, curated)), swipes, filters),
     [mealRows, swipes, curated, filters],
@@ -126,8 +118,6 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
               filters={filters}
               curated={curated}
               meal={meal}
-              earlierMeal={earlierMeal}
-              earlier={earlier}
               open={open.has(hallId)}
               onToggle={() => toggleHall(hallId)}
               userId={userId}
@@ -263,8 +253,6 @@ function HallSection({
   filters,
   curated,
   meal,
-  earlierMeal,
-  earlier,
   open,
   onToggle,
   userId,
@@ -278,10 +266,6 @@ function HallSection({
   filters: Filters;
   curated: boolean;
   meal: string;
-  /** The meal this one mostly repeats (dinner → lunch); only new items get listed. */
-  earlierMeal?: string;
-  /** servedKey()s of everything served at the earlier meal. */
-  earlier: ReadonlySet<string>;
   open: boolean;
   onToggle: () => void;
   userId?: string;
@@ -291,24 +275,17 @@ function HallSection({
 }) {
   const [showFull, setShowFull] = useState(false);
   const eligible = rows.filter((r) => passesFilters(r, filters));
-  const isNew = (r: MenuRow) => !earlierMeal || !earlier.has(servedKey(r));
-  // A dish is new if any of its versions here wasn't served at the earlier meal.
-  const newDishes = new Set(eligible.filter(isNew).map(groupKey));
   const highlighted = rankRows(
     dedupeByDish(eligible.filter((r) => isHighlighted(r, curated) && tierOf(r, swipes) !== 'disliked')),
     swipes,
   );
-  const shown = highlighted.filter((r) => newDishes.has(groupKey(r)));
-  const carried = highlighted.filter((r) => !newDishes.has(groupKey(r)));
-  const highlightedDishes = new Set(highlighted.map(groupKey));
+  // The section lists your liked dishes served here this meal; everything else is under "Full menu".
+  const liked = highlighted.filter((r) => tierOf(r, swipes) === 'liked');
+  const likedDishes = new Set(liked.map(groupKey));
   const rest = [
-    ...new Map(
-      eligible
-        .filter((r) => isNew(r) && !highlightedDishes.has(groupKey(r)))
-        .map((r) => [r.food_id, r]),
-    ).values(),
+    ...new Set(eligible.filter((r) => !likedDishes.has(groupKey(r))).map((r) => (r.dish_id ? titleOf(r) : r.name))),
   ];
-  const faves = highlighted.filter((r) => tierOf(r, swipes) === 'liked').length;
+  const faves = liked.length;
   const ateHere = checkIn?.hall_id === hallId;
 
   return (
@@ -335,14 +312,13 @@ function HallSection({
 
       {open && (
         <div className="border-t border-line px-4 pb-4 pt-1">
-          {shown.length > 0 ? (
+          {liked.length > 0 ? (
             <ul className="divide-y divide-line">
-              {shown.map((r) => {
+              {liked.map((r) => {
                 const title = titleOf(r);
                 const versions = [
-                  ...new Set(eligible.filter((e) => e.dish_id && e.dish_id === r.dish_id && isNew(e)).map((e) => e.name)),
+                  ...new Set(eligible.filter((e) => e.dish_id && e.dish_id === r.dish_id).map((e) => e.name)),
                 ];
-                const liked = tierOf(r, swipes) === 'liked';
                 return (
                   <li key={r.dish_id ?? r.food_id} className="flex items-center gap-3 py-3">
                     <DishImage
@@ -353,10 +329,7 @@ function HallSection({
                       className="h-11 w-11 shrink-0 rounded-xl bg-white/5"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className={`truncate ${liked ? 'font-semibold' : ''}`}>
-                        {liked && '❤️ '}
-                        {title}
-                      </p>
+                      <p className="truncate font-semibold">❤️ {title}</p>
                       <p className="truncate text-xs text-mute">
                         {versions.filter((v) => v !== title).join(' · ') || r.station}
                       </p>
@@ -368,30 +341,25 @@ function HallSection({
             </ul>
           ) : (
             <p className="py-3 text-sm text-mute">
-              {carried.length > 0 ? `Nothing new for ${meal}.` : 'Nothing featured here this meal.'}
-            </p>
-          )}
-          {carried.length > 0 && earlierMeal && (
-            <p className="mt-1 text-sm leading-relaxed text-mute">
-              <span className="font-medium">Also from {earlierMeal}:</span>{' '}
-              {carried.map((r, i) => (
-                <span key={groupKey(r)}>
-                  {i > 0 && ' · '}
-                  <span className={tierOf(r, swipes) === 'liked' ? 'text-white' : ''}>
-                    {tierOf(r, swipes) === 'liked' && '❤️ '}
-                    {titleOf(r)}
-                  </span>
-                </span>
-              ))}
+              {userId ? (
+                `None of your faves here for ${meal}.`
+              ) : (
+                <>
+                  <button onClick={() => navigate('/swipe')} className="text-terp underline">
+                    Swipe dishes
+                  </button>{' '}
+                  to see your faves here.
+                </>
+              )}
             </p>
           )}
 
           {rest.length > 0 && (
             <button onClick={() => setShowFull((s) => !s)} className="mt-2 text-sm text-mute underline-offset-2 hover:underline">
-              {showFull ? 'Hide full menu' : earlierMeal ? `Full menu · ${rest.length} more new` : `Full menu · ${rest.length} more`}
+              {showFull ? 'Hide full menu' : `Full menu · ${rest.length} ${liked.length > 0 ? 'more' : 'items'}`}
             </button>
           )}
-          {showFull && <p className="mt-2 text-sm leading-relaxed text-mute">{rest.map((r) => r.name).join(' · ')}</p>}
+          {showFull && <p className="mt-2 text-sm leading-relaxed text-mute">{rest.join(' · ')}</p>}
 
           {userId && (
             <CheckInPanel

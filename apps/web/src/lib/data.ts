@@ -370,6 +370,8 @@ export interface ChatMessage {
   level: number;
   created_at: string;
   mine: boolean;
+  likes: number;
+  liked: boolean;
 }
 
 const CHAT_PAGE = 50;
@@ -395,19 +397,40 @@ export function usePostChat() {
   });
 }
 
-/** Report (anyone else's message) or remove (your own; admins: any, optionally banning the author). */
+/** Remove a post: your own, or (admins) any, optionally banning the author. */
 export function useChatAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, action }: { id: number; action: 'report' | 'remove' | 'ban' }) =>
-      unwrap(
-        action === 'report'
-          ? await supabase.rpc('report_chat', { p_id: id })
-          : await supabase.rpc('remove_chat', { p_id: id, p_ban: action === 'ban' }),
-      ),
+    mutationFn: async ({ id, action }: { id: number; action: 'remove' | 'ban' }) =>
+      unwrap(await supabase.rpc('remove_chat', { p_id: id, p_ban: action === 'ban' })),
     onMutate: ({ id }) => {
       const prev = qc.getQueryData<{ pages: ChatMessage[][]; pageParams: unknown[] }>(['chat']);
       if (prev) qc.setQueryData(['chat'], { ...prev, pages: prev.pages.map((p) => p.filter((m) => m.id !== id)) });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['chat'], ctx.prev),
+  });
+}
+
+type ChatPages = { pages: ChatMessage[][]; pageParams: unknown[] };
+
+/** Optimistic like/unlike on a chat post. */
+export function useLikeChat() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, liked }: { id: number; liked: boolean }) =>
+      unwrap(await supabase.rpc('like_chat', { p_id: id, p_liked: liked })) as boolean,
+    onMutate: async ({ id, liked }) => {
+      await qc.cancelQueries({ queryKey: ['chat'] });
+      const prev = qc.getQueryData<ChatPages>(['chat']);
+      if (prev) {
+        qc.setQueryData<ChatPages>(['chat'], {
+          ...prev,
+          pages: prev.pages.map((p) =>
+            p.map((m) => (m.id === id && m.liked !== liked ? { ...m, liked, likes: m.likes + (liked ? 1 : -1) } : m)),
+          ),
+        });
+      }
       return { prev };
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['chat'], ctx.prev),

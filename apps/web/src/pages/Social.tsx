@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SignInCard } from '../components/SignInCard';
-import { useChatAction, useChatFeed, usePostChat, type ChatMessage } from '../lib/data';
+import { useChatAction, useChatFeed, useLikeChat, usePostChat, type ChatMessage } from '../lib/data';
 
 const MAX = 280;
 
@@ -95,7 +95,7 @@ export function Social({ userId, isAdmin }: { userId?: string; isAdmin: boolean 
       )}
 
       <p className="pb-2 pt-6 text-center text-xs text-mute">
-        Be decent. Three reports hide a post. No names, no harassment.
+        Be decent. No names, no harassment. Posts that break the rules get removed.
       </p>
     </div>
   );
@@ -103,11 +103,14 @@ export function Social({ userId, isAdmin }: { userId?: string; isAdmin: boolean 
 
 function Message({ m, isAdmin }: { m: ChatMessage; isAdmin: boolean }) {
   const action = useChatAction();
+  const like = useLikeChat();
   const [menu, setMenu] = useState(false);
-  const act = (a: 'report' | 'remove' | 'ban') => {
+  const act = (a: 'remove' | 'ban') => {
     setMenu(false);
     action.mutate({ id: m.id, action: a });
   };
+  // Authors can delete their own posts; only admins moderate others'.
+  const hasMenu = m.mine || isAdmin;
 
   return (
     <li className={`rounded-2xl border p-3 ${m.mine ? 'border-terp/30 bg-terp/5' : 'border-line bg-card'}`}>
@@ -115,38 +118,43 @@ function Message({ m, isAdmin }: { m: ChatMessage; isAdmin: boolean }) {
         <span className="rounded-full bg-gold/15 px-2 py-0.5 font-semibold text-gold">Lv {m.level}</span>
         {m.mine && <span className="text-mute">You</span>}
         <span className="text-mute">{ago(m.created_at)}</span>
-        <button
-          onClick={() => setMenu((v) => !v)}
-          aria-label="Post options"
-          className="ml-auto px-1 text-base leading-none text-mute"
-        >
-          ⋯
-        </button>
+        {hasMenu && (
+          <button
+            onClick={() => setMenu((v) => !v)}
+            aria-label="Post options"
+            className="ml-auto px-1 text-base leading-none text-mute"
+          >
+            ⋯
+          </button>
+        )}
       </div>
       <p className="whitespace-pre-wrap break-words">{m.body}</p>
-      {menu && (
-        <div className="mt-2 flex gap-4 text-sm">
-          {m.mine ? (
+      <div className="mt-2 flex items-center gap-4 text-sm">
+        <button
+          onClick={() => like.mutate({ id: m.id, liked: !m.liked })}
+          aria-pressed={m.liked}
+          aria-label={m.liked ? 'Unlike' : 'Like'}
+          className={`flex items-center gap-1 ${m.liked ? 'text-terp' : 'text-mute'}`}
+        >
+          <span aria-hidden>{m.liked ? '♥' : '♡'}</span>
+          {m.likes > 0 && <span className="text-xs">{m.likes}</span>}
+        </button>
+        {menu && m.mine && (
+          <button onClick={() => act('remove')} className="ml-auto text-terp">
+            Delete
+          </button>
+        )}
+        {menu && isAdmin && !m.mine && (
+          <span className="ml-auto flex gap-4">
             <button onClick={() => act('remove')} className="text-terp">
-              Delete
+              Remove
             </button>
-          ) : (
-            <button onClick={() => act('report')} className="text-terp">
-              Report
+            <button onClick={() => act('ban')} className="text-mute">
+              Remove + ban author
             </button>
-          )}
-          {isAdmin && !m.mine && (
-            <>
-              <button onClick={() => act('remove')} className="text-mute">
-                Remove
-              </button>
-              <button onClick={() => act('ban')} className="text-mute">
-                Remove + ban author
-              </button>
-            </>
-          )}
-        </div>
-      )}
+          </span>
+        )}
+      </div>
     </li>
   );
 }

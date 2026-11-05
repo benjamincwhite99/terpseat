@@ -153,10 +153,28 @@ describe('chat', () => {
     msg = r.rows[0]!.id;
     const feed = await as(BOB, `select * from chat_feed()`);
     expect(feed.rows).toEqual([
-      { id: msg, body: 'the Y has tacos', level: 1, created_at: expect.any(Date), mine: false },
+      { id: msg, body: 'the Y has tacos', level: 1, created_at: expect.any(Date), mine: false, likes: 0, liked: false },
     ]);
     expect(Object.keys(feed.rows[0]!)).not.toContain('user_id');
     expect((await as(ALICE, `select mine from chat_feed()`)).rows[0]!.mine).toBe(true);
+  });
+
+  it('counts likes without revealing who liked', async () => {
+    expect((await as(BOB, `select like_chat($1, true) as v`, [msg])).rows[0]!.v).toBe(true);
+    await as(BOB, `select like_chat($1, true)`, [msg]); // idempotent
+    await as(CAROL, `select like_chat($1, true)`, [msg]);
+    let r = await as(BOB, `select likes, liked from chat_feed()`);
+    expect(r.rows[0]).toEqual({ likes: 2, liked: true });
+    r = await as(ALICE, `select likes, liked from chat_feed()`);
+    expect(r.rows[0]).toEqual({ likes: 2, liked: false });
+    expect((await as(CAROL, `select like_chat($1, false) as v`, [msg])).rows[0]!.v).toBe(false);
+    expect((await as(ALICE, `select likes from chat_feed()`)).rows[0]!.likes).toBe(1);
+    await db.exec(`set role authenticated`);
+    try {
+      expect((await as(BOB, `select * from chat_likes`)).rows).toHaveLength(0);
+    } finally {
+      await db.exec(`reset role`);
+    }
   });
 
   it('validates and rate-limits', async () => {
