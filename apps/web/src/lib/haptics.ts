@@ -17,6 +17,7 @@ const PATTERN: Record<Haptic, number | number[]> = {
 const IOS_TAPS: Record<Haptic, number> = { tick: 1, swipe: 1, success: 2, levelUp: 3 };
 
 let iosSwitch: HTMLLabelElement | undefined;
+let lastAt = 0;
 
 function tapIosSwitch() {
   if (!iosSwitch) {
@@ -33,7 +34,11 @@ function tapIosSwitch() {
   iosSwitch.click();
 }
 
-export function haptic(kind: Haptic) {
+/** `skipIfWithinMs`: stay quiet if another haptic just played (e.g. the check-in tap before its XP popup). */
+export function haptic(kind: Haptic, { skipIfWithinMs = 0 } = {}) {
+  const now = Date.now();
+  if (skipIfWithinMs && now - lastAt < skipIfWithinMs) return;
+  lastAt = now;
   try {
     if (typeof navigator.vibrate === 'function') {
       navigator.vibrate(PATTERN[kind]);

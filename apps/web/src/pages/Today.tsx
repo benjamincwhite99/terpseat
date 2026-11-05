@@ -31,6 +31,7 @@ import {
 } from '../lib/data';
 import { defaultMeal, prettyDate } from '../lib/format';
 import { TodaySkeleton } from '../components/Skeleton';
+import { haptic } from '../lib/haptics';
 import { navigate } from '../lib/router';
 import { pushSupport, usePushSubscribed } from '../lib/push';
 
@@ -411,8 +412,10 @@ function CheckInPanel({
       else n.add(id);
       return n;
     });
-  const submit = () =>
+  const submit = () => {
+    haptic('success');
     save.mutate({ hallId, meal, dishIds: [...picked] }, { onSuccess: () => setEditing(false) });
+  };
 
   if (!editing) {
     return ateHere ? (

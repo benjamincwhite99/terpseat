@@ -47,7 +47,9 @@ export function XpToast({ userId }: { userId?: string }) {
         const before = base.current;
         base.current = xp;
         if (before === undefined || xp <= before) return; // undo / no change: stay quiet
-        haptic(levelForXp(xp) > levelForXp(before) ? 'levelUp' : 'success');
+        // A level-up always buzzes; a plain gain doesn't if the action that earned it just did (check-in tap).
+        if (levelForXp(xp) > levelForXp(before)) haptic('levelUp');
+        else haptic('success', { skipIfWithinMs: 3000 });
         setGain((g) => ({ from: before, to: xp, id: (g?.id ?? 0) + 1 }));
         setVisible(true);
       } catch {
@@ -74,8 +76,8 @@ export function XpToast({ userId }: { userId?: string }) {
   if (!gain) return null;
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 bottom-20 z-30 mx-auto max-w-lg px-4 transition-all duration-300 ease-out motion-reduce:transition-none ${
-        visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
+      className={`pointer-events-none pt-safe fixed inset-x-0 top-0 z-30 mx-auto max-w-lg px-4 transition-all duration-300 ease-out motion-reduce:transition-none ${
+        visible ? 'translate-y-0 opacity-100' : '-translate-y-4 opacity-0'
       }`}
       role="status"
       aria-live="polite"
