@@ -28,3 +28,20 @@ export function dateRange(start: string, end: string): string[] {
   for (let d = start; d <= end; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/** Which meal to show by default, from the Eastern-time clock. */
+export function defaultMeal(meals: string[], now = new Date()): string | undefined {
+  const hour = localHour(now, 'America/New_York');
+  const prefer = hour < 10 ? ['breakfast', 'brunch'] : hour < 15 ? ['lunch', 'brunch'] : ['dinner'];
+  return prefer.find((m) => meals.includes(m)) ?? meals.at(-1);
+}
+
+/** "Thursday, Nov 5" for an ISO calendar date. */
+export function prettyDate(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}

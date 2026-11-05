@@ -21,20 +21,5 @@ export const CATEGORY_LABEL: Record<string, string> = {
   topping: 'Topping',
 };
 
-/** Which meal to show by default, from the Eastern-time clock. */
-export function defaultMeal(meals: string[], now = new Date()): string | undefined {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(now),
-  );
-  const prefer = hour < 10 ? ['breakfast', 'brunch'] : hour < 15 ? ['lunch', 'brunch'] : ['dinner'];
-  return prefer.find((m) => meals.includes(m)) ?? meals.at(-1);
-}
-
-export function prettyDate(iso: string): string {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-}
+// Shared with the iOS app.
+export { defaultMeal, prettyDate } from '@terpseat/shared';

@@ -60,4 +60,16 @@ await Promise.all([
   render(svg(false, 72), 512, 'icon-512-maskable.png'), // safe zone for Android masks
   render(svg(false, 16), 180, 'apple-touch-icon.png'),
 ]);
+
+// iOS app (apps/mobile): App Store icons must be square and opaque; iOS rounds the corners.
+const mobile = new URL('../../mobile/assets/', import.meta.url);
+const splashSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><clipPath id="shell"><path d="${body}"/></clipPath></defs>${mark(96)}
+</svg>`;
+await Promise.all([
+  sharp(Buffer.from(svg(false, 40))).resize(1024, 1024).flatten({ background: RED }).png()
+    .toFile(new URL('icon.png', mobile).pathname),
+  // White mark on transparent; app.json sets the red splash background.
+  sharp(Buffer.from(splashSvg)).resize(1024, 1024).png().toFile(new URL('splash-icon.png', mobile).pathname),
+]);
 console.log('icons written');
