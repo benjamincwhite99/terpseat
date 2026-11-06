@@ -23,7 +23,20 @@ import {
 } from '@terpseat/shared';
 import { DishImage } from '../components/DishImage';
 import { TodaySkeleton } from '../components/Skeleton';
-import { todayISO, useCurated, useDishRatings, useMenu, useProfile, useSwipes, type DishRating } from '../lib/data';
+import {
+  todayISO,
+  useCheckIn,
+  useCheckIns,
+  useCurated,
+  useDishRatings,
+  useMenu,
+  useProfile,
+  useRateDish,
+  useSwipes,
+  useUndoCheckIn,
+  type CheckIn,
+  type DishRating,
+} from '../lib/data';
 import { useSession } from '../lib/session';
 import { colors, radius } from '../lib/theme';
 
@@ -45,12 +58,14 @@ export default function TodayScreen() {
   const filters: Filters = useMemo(() => ({ dietPrefs, hiddenAllergens }), [dietPrefs, hiddenAllergens]);
   const hiddenHalls = (userId && profile?.hidden_halls) || NO_STRINGS;
   const [refreshing, setRefreshing] = useState(false);
+  const checkIns = useCheckIns(userId, date);
 
   const allRows = menu.data ?? [];
   const rows = useMemo(() => allRows.filter((r) => !hiddenHalls.includes(r.hall_id)), [allRows, hiddenHalls]);
   const meals = useMemo(() => sortMeals(rows.map((r) => r.meal)), [rows]);
   const meal = defaultMeal(meals);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
+  const checkIn = meal ? checkIns.data?.find((c) => c.meal === meal) : undefined;
   const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
   const halls = useMemo(
     () => recommendHalls(mealRows.filter((r) => isShown(r, curated, swipes)), swipes, filters),
@@ -71,7 +86,7 @@ export default function TodayScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([menu.refetch(), ratings.refetch(), userId ? swipesQuery.refetch() : null]);
+    await Promise.all([menu.refetch(), ratings.refetch(), userId ? swipesQuery.refetch() : null, userId ? checkIns.refetch() : null]);
     setRefreshing(false);
   };
 
@@ -113,6 +128,9 @@ export default function TodayScreen() {
                   open={open.has(hallId)}
                   onToggle={() => toggle(hallId)}
                   ratings={ratings.data}
+                  userId={userId}
+                  date={date}
+                  checkIn={checkIn}
                 />
               );
             })}
@@ -190,6 +208,9 @@ function HallSection({
   open,
   onToggle,
   ratings,
+  userId,
+  date,
+  checkIn,
 }: {
   hallId: string;
   name: string;
@@ -201,7 +222,12 @@ function HallSection({
   open: boolean;
   onToggle: () => void;
   ratings?: Map<string, DishRating>;
+  userId?: string;
+  date: string;
+  /** The user's check-in for this meal today, at any hall. */
+  checkIn?: CheckIn;
 }) {
+  const ateHere = checkIn?.hall_id === hallId;
   const [showFull, setShowFull] = useState(false);
   const featured = rankRows(
     dedupeByDish(
@@ -224,6 +250,7 @@ function HallSection({
         <Text numberOfLines={1} style={styles.hallName}>
           {name}
         </Text>
+        {ateHere && <Text style={[styles.small, { color: colors.gold, fontWeight: '600' }]}>✓ Ate here</Text>}
         <Text style={styles.small}>
           {featured.length} pick{featured.length === 1 ? '' : 's'}
         </Text>
@@ -275,13 +302,189 @@ function HallSection({
             </Pressable>
           )}
           {showFull && <Text style={[styles.mute, { marginTop: 8, lineHeight: 21 }]}>{rest.join(' · ')}</Text>}
+          {userId && (
+            <CheckInPanel
+              userId={userId}
+              hallId={hallId}
+              hall={name}
+              meal={meal}
+              date={date}
+              dishes={featured.filter((r) => r.dish_id)}
+              checkIn={checkIn}
+            />
+          )}
         </View>
       )}
     </View>
   );
 }
 
+/** "I ate here": one check-in per meal, with the featured dishes the user had. Feeds Stats and XP. */
+function CheckInPanel({
+  userId,
+  hallId,
+  hall,
+  meal,
+  date,
+  dishes,
+  checkIn,
+}: {
+  userId: string;
+  hallId: string;
+  hall: string;
+  meal: string;
+  date: string;
+  dishes: MenuRow[];
+  checkIn?: CheckIn;
+}) {
+  const save = useCheckIn(userId);
+  const undo = useUndoCheckIn(userId);
+  const rate = useRateDish(userId, date);
+  const ateHere = checkIn?.hall_id === hallId;
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+
+  const start = () => {
+    Haptics.selectionAsync();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setPicked(new Set(ateHere ? checkIn.dish_ids : []));
+    setEditing(true);
+  };
+  const toggle = (id: string) => {
+    Haptics.selectionAsync();
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  };
+  const submit = () =>
+    save.mutate(
+      { hallId, meal, dishIds: [...picked] },
+      {
+        onSuccess: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setEditing(false);
+        },
+      },
+    );
+
+  if (!editing) {
+    if (!ateHere) {
+      return (
+        <Pressable onPress={start} style={({ pressed }) => [styles.checkInButton, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.checkInText}>🍽️ I ate here{checkIn ? ' instead' : ''}</Text>
+        </Pressable>
+      );
+    }
+    return (
+      <View style={styles.ateBox}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Text style={{ flex: 1, color: colors.gold, fontSize: 14 }}>
+            ✓ You ate here for {meal}
+            {checkIn.dish_ids.length > 0 && ` · ${checkIn.dish_ids.length} dish${checkIn.dish_ids.length > 1 ? 'es' : ''}`}
+          </Text>
+          <Pressable onPress={start} hitSlop={8}>
+            <Text style={styles.mute}>Edit</Text>
+          </Pressable>
+          <Pressable onPress={() => undo.mutate({ date, meal })} disabled={undo.isPending} hitSlop={8}>
+            <Text style={styles.mute}>Undo</Text>
+          </Pressable>
+        </View>
+        {dishes
+          .filter((r) => checkIn.dish_ids.includes(r.dish_id!))
+          .map((r) => {
+            const mine = checkIn.dish_ratings?.find((x) => x.dish_id === r.dish_id)?.liked;
+            const tap = (liked: boolean) => {
+              Haptics.selectionAsync();
+              rate.mutate({ meal, dishId: r.dish_id!, liked: mine === liked ? null : liked });
+            };
+            return (
+              <View key={r.dish_id} style={styles.rateRow}>
+                <Text numberOfLines={1} style={{ flex: 1, color: colors.text, fontSize: 14 }}>
+                  How was the {titleOf(r)}?
+                </Text>
+                {([true, false] as const).map((liked) => (
+                  <Pressable
+                    key={String(liked)}
+                    onPress={() => tap(liked)}
+                    accessibilityLabel={liked ? 'Good' : 'Not good'}
+                    accessibilityState={{ selected: mine === liked }}
+                    style={[styles.thumb, mine === liked && styles.thumbOn]}
+                  >
+                    <Text>{liked ? '👍' : '👎'}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            );
+          })}
+        {rate.error && <Text style={styles.error}>{(rate.error as Error).message}</Text>}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.pickBox}>
+      <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>
+        What did you have at {hall}? <Text style={{ color: colors.mute, fontWeight: '400' }}>(optional)</Text>
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        {dishes.map((r) => {
+          const on = picked.has(r.dish_id!);
+          return (
+            <Pressable key={r.dish_id} onPress={() => toggle(r.dish_id!)} style={[styles.chip, on && styles.chipOn]}>
+              <Text style={{ color: on ? colors.white : colors.mute, fontSize: 14 }}>{titleOf(r)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {save.error && <Text style={styles.error}>{(save.error as Error).message}</Text>}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        <Pressable
+          onPress={submit}
+          disabled={save.isPending}
+          style={({ pressed }) => [styles.primary, { flex: 1 }, (pressed || save.isPending) && { opacity: 0.6 }]}
+        >
+          <Text style={styles.primaryText}>{save.isPending ? 'Saving…' : 'Check in'}</Text>
+        </Pressable>
+        <Pressable onPress={() => setEditing(false)} style={styles.secondary}>
+          <Text style={styles.mute}>Cancel</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  checkInButton: {
+    marginTop: 14,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  checkInText: { color: colors.text, fontSize: 15, fontWeight: '500' },
+  ateBox: { marginTop: 14, backgroundColor: 'rgba(255,210,0,0.1)', borderRadius: radius.md, padding: 12 },
+  rateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopColor: 'rgba(255,210,0,0.2)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  thumb: { borderColor: colors.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, opacity: 0.6 },
+  thumbOn: { borderColor: colors.gold, backgroundColor: 'rgba(255,210,0,0.2)', opacity: 1 },
+  pickBox: { marginTop: 14, borderColor: colors.line, borderWidth: 1, borderRadius: radius.md, padding: 12 },
+  chip: { borderColor: colors.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipOn: { borderColor: colors.terp, backgroundColor: 'rgba(226,24,51,0.15)' },
+  primary: { backgroundColor: colors.terp, borderRadius: radius.sm, paddingVertical: 10, alignItems: 'center' },
+  primaryText: { color: colors.white, fontSize: 15, fontWeight: '600' },
+  secondary: { borderColor: colors.line, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 16, justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.ink },
   date: { color: colors.mute, fontSize: 14 },
   title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.5, marginBottom: 16 },

@@ -81,8 +81,9 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
   - Style conventions: h1 `text-[34px] font-bold tracking-tight`; cards `bg-card ring-1 ring-white/[0.06]` (no `border border-line`).
   - `lib/haptics.ts`: `haptic('tick'|'swipe'|'success'|'levelUp')`. It uses the Vibration API on Android and a hidden native `<input switch>` on iOS 18+. iOS may ignore it outside a tap.
 - `apps/mobile/`: Expo SDK 58 + Expo Router (`src/app/`), native tabs.
-  - **Ported:** Today (hero, trending, halls, crowd ratings, skeletons; personalized when signed in, with ♥ favorites, diet filters and hidden halls) and Settings (sign in, account, sign out, Delete account, legal links).
-  - Swipe, Social and Stats are still `ComingSoon` placeholders.
+  - **Sign-in gate:** `_layout.tsx` shows only `components/SignInScreen.tsx` until there's a session (owner's call, 2026-11-06: no browsing signed out). Every tab can assume a user.
+  - **Ported (all native, no webviews):** Today (hero, trending, halls, crowd ratings, ♥ favorites, diet filters, hidden halls, **"I ate here" check-ins + 👍/👎**), Swipe (`components/SwipeDeck.tsx`: PanResponder + Animated, looping deck, undo, haptics), Stats, Social (rules gate, composer, feed, ⋯ action sheet with Report / Block / Delete / admin remove+ban), Settings (account, Unblock chat authors, sign out, Delete account, legal links).
+  - Not yet on iOS: full-menu search, hidden halls / diet / notification settings, XP toast, Admin.
   - `lib/session.ts`: `useSession`, `signInWithApple`, `signInWithGoogle`, `deleteMyAccount` (revokes Apple first), `SignInCancelled`.
   - `lib/data.ts`: `useMenu`, `useCurated`, `useDishRatings`, `useProfile`, `useSwipes`.
   - `components/SignInCard.tsx`: Apple + Google buttons.
@@ -208,7 +209,9 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 
 ### Still needed before App Store submission
 1. **Owner: test build 6 on the phone.** Continue with Apple, Continue with Google, favorites on Today, sign out, and Delete account (use a throwaway account). If Google lands on terpseat.com instead of returning to the app, the redirect URL isn't allowed.
-2. **Port Swipe** (next; `orderDeck` and the undo logic port as-is from shared/web), then Settings extras (hidden halls, diet, search/favorites), Stats, and Social with the safety features. Add XP/haptics with `expo-haptics`. A lean v1 (Today + Swipe + Settings + sign-in) is acceptable; Social could ship in 1.1.
+2. ~~Port Swipe, Stats, Social~~ (done, build 7). Left: Settings extras (hidden halls, diet, notify hour), full-menu search, XP toast.
+   - **Google sign-in landed on terpseat.com inside the sheet on build 6.** That means Supabase rejected `terpseat://auth-callback` and fell back to the Site URL. Check Supabase → Authentication → URL Configuration → Redirect URLs has `terpseat://**` (add `terpseat://auth-callback` too). Apple sign-in is native and unaffected.
+   - The forced sign-in gate is a mild guideline 5.1.1(v) risk (Today's menus aren't account-based). If review objects, let signed-out users see Today.
 3. **Native push** for the digest: `expo-notifications`, store the Expo push token, and have the worker send through Expo's push API. The capability is already on.
 4. **Store listing:** 6.9" screenshots (1320×2868), description, keywords, support URL, privacy nutrition label (email, user ID, usage data), age rating (chat counts as user-generated content), review notes. Fix the app-name space.
 

@@ -10,7 +10,7 @@ import { colors, radius } from '../lib/theme';
  */
 const Sweep = createContext<Animated.Value | null>(null);
 
-export function Shimmer({ children, label = 'Loading' }: { children: ReactNode; label?: string }) {
+export function Shimmer({ children, label = 'Loading', style }: { children: ReactNode; label?: string; style?: ViewStyle }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | undefined;
@@ -25,7 +25,7 @@ export function Shimmer({ children, label = 'Loading' }: { children: ReactNode; 
   }, [t]);
   return (
     <Sweep.Provider value={t}>
-      <View accessible accessibilityRole="progressbar" accessibilityLabel={label}>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={style}>
         {children}
       </View>
     </Sweep.Provider>
@@ -117,6 +117,24 @@ export function TodaySkeleton() {
           )}
         </View>
       ))}
+    </Shimmer>
+  );
+}
+
+/** One big card and the three round buttons under it. */
+export function SwipeSkeleton() {
+  return (
+    <Shimmer label="Loading dishes" style={{ flex: 1 }}>
+      <View style={[card, { flex: 1, borderRadius: radius.xl, justifyContent: 'flex-end', padding: 22, gap: 10 }]}>
+        <Bone onCard width={70} height={20} r={999} />
+        <Bone onCard width="75%" height={30} />
+        <Bone onCard width="55%" height={14} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24, paddingTop: 18, paddingBottom: 8 }}>
+        <Bone width={64} height={64} r={32} />
+        <Bone width={44} height={44} r={22} />
+        <Bone width={64} height={64} r={32} />
+      </View>
     </Shimmer>
   );
 }

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
 import { SignInCard } from '../components/SignInCard';
+import { useUnblockAll } from '../lib/data';
 import { deleteMyAccount, SignInCancelled, signOut, useSession } from '../lib/session';
 import { colors, radius } from '../lib/theme';
 
@@ -36,6 +37,12 @@ export default function SettingsScreen() {
 function Account({ email, provider }: { email?: string; provider?: string }) {
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(false);
+  const unblock = useUnblockAll();
+  const unblockAll = () =>
+    unblock.mutate(undefined, {
+      onSuccess: (n) => Alert.alert('Unblocked', `Unblocked ${n} ${n === 1 ? 'person' : 'people'} in the chat.`),
+      onError: (e) => Alert.alert("Couldn't unblock", (e as Error).message),
+    });
 
   const confirmDelete = () =>
     Alert.alert(
@@ -74,6 +81,8 @@ function Account({ email, provider }: { email?: string; provider?: string }) {
           </Text>
           {via && <Text style={styles.rowDetail}>{via}</Text>}
         </View>
+        <Divider />
+        <Row label={unblock.isPending ? 'Unblocking…' : 'Unblock chat authors'} disabled={unblock.isPending} onPress={unblockAll} />
         <Divider />
         <Row
           label="Sign out"
