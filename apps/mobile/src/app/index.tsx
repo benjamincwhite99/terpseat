@@ -9,6 +9,7 @@ import {
   dishesToday,
   groupKey,
   isShown,
+  isSignature,
   passesFilters,
   prettyDate,
   rankRows,
@@ -19,6 +20,7 @@ import {
   type DishToday,
   type Filters,
   type MenuRow,
+  type SignatureSet,
   type SwipeMap,
 } from '@terpseat/shared';
 import { DishImage } from '../components/DishImage';
@@ -32,6 +34,7 @@ import {
   useMenu,
   useProfile,
   useRateDish,
+  useSignatures,
   useSwipes,
   useUndoCheckIn,
   type CheckIn,
@@ -43,6 +46,7 @@ import { colors, radius } from '../lib/theme';
 
 // Signed out: no swipes, no filters, every hall.
 const NO_SWIPES: SwipeMap = new Map();
+const NO_SIGNATURES: SignatureSet = new Set();
 const NO_STRINGS: string[] = [];
 
 export default function TodayScreen() {
@@ -54,6 +58,8 @@ export default function TodayScreen() {
   const profile = useProfile(userId).data;
   const swipesQuery = useSwipes(userId);
   const swipes = (userId && swipesQuery.data) || NO_SWIPES;
+  const signaturesQuery = useSignatures(userId);
+  const signatures = (userId && signaturesQuery.data) || NO_SIGNATURES;
   const dietPrefs = (userId && profile?.diet_prefs) || NO_STRINGS;
   const hiddenAllergens = (userId && profile?.hidden_allergens) || NO_STRINGS;
   const filters: Filters = useMemo(() => ({ dietPrefs, hiddenAllergens }), [dietPrefs, hiddenAllergens]);
@@ -69,8 +75,23 @@ export default function TodayScreen() {
   const checkIn = meal ? checkIns.data?.find((c) => c.meal === meal) : undefined;
   const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
   const halls = useMemo(
-    () => recommendHalls(mealRows.filter((r) => isShown(r, curated, swipes)), swipes, filters),
-    [mealRows, curated, swipes, filters],
+    () => recommendHalls(mealRows.filter((r) => isShown(r, curated, swipes)), swipes, filters, signatures),
+    [mealRows, curated, swipes, filters, signatures],
+  );
+  const best = halls[0]?.hallId;
+  // Everything the user favorited at the best hall this meal, for the hero's drop-down.
+  const bestFaves = useMemo(
+    () =>
+      bySignature(
+        rankRows(
+          dedupeByDish(
+            mealRows.filter((r) => r.hall_id === best && passesFilters(r, filters) && tierOf(r, swipes) === 'liked'),
+          ),
+          swipes,
+        ),
+        signatures,
+      ),
+    [mealRows, best, filters, swipes, signatures],
   );
   const hallOrder = [...new Set([...halls.map((h) => h.hallId), ...mealRows.map((r) => r.hall_id)])];
   const [openHalls, setOpenHalls] = useState<Set<string>>();
@@ -87,7 +108,13 @@ export default function TodayScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([menu.refetch(), ratings.refetch(), userId ? swipesQuery.refetch() : null, userId ? checkIns.refetch() : null]);
+    await Promise.all([
+      menu.refetch(),
+      ratings.refetch(),
+      userId ? swipesQuery.refetch() : null,
+      userId ? signaturesQuery.refetch() : null,
+      userId ? checkIns.refetch() : null,
+    ]);
     setRefreshing(false);
   };
 
@@ -113,7 +140,7 @@ export default function TodayScreen() {
         {meal && (
           <>
             {userId && profile && !profile.notify_enabled && <DigestNudge />}
-            <Hero meal={meal} rows={mealRows} best={halls[0]?.hallId} favorites={userId ? halls[0]?.favorites : undefined} />
+            <Hero meal={meal} rows={mealRows} best={best} faves={bestFaves} signatures={signatures} />
             <Trending dishes={dishes} />
             {hallOrder.map((hallId) => {
               const hallRows = mealRows.filter((r) => r.hall_id === hallId);
@@ -125,6 +152,7 @@ export default function TodayScreen() {
                   rows={hallRows}
                   curated={curated}
                   swipes={swipes}
+                  signatures={signatures}
                   filters={filters}
                   meal={meal}
                   open={open.has(hallId)}
@@ -167,7 +195,9 @@ function DigestNudge() {
     <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 20 }]}>
       <Text style={{ fontSize: 22 }}>🔔</Text>
       <Pressable onPress={() => router.navigate('/settings')} style={{ flex: 1 }}>
-        <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>Get a heads-up when your favorites are served</Text>
+        <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>
+          Get a heads-up when your <Text style={{ color: colors.gold }}>★ signature dishes</Text> are served
+        </Text>
       </Pressable>
       <Pressable onPress={dismiss} hitSlop={10} accessibilityLabel="Dismiss">
         <Text style={styles.mute}>✕</Text>
@@ -176,28 +206,89 @@ function DigestNudge() {
   );
 }
 
-/** Best hall for this meal and its top dishes: your favorites when signed in, else campus popularity. */
-function Hero({ meal, rows, best, favorites }: { meal: string; rows: MenuRow[]; best?: string; favorites?: string[] }) {
-  const top = favorites?.length
-    ? favorites.slice(0, 3)
+/** Signature dishes first, otherwise keeping the given order. */
+function bySignature<T extends MenuRow>(rows: T[], signatures: SignatureSet): T[] {
+  return [...rows].sort((a, b) => Number(isSignature(b, signatures)) - Number(isSignature(a, signatures)));
+}
+
+/**
+ * Best hall for this meal. Collapsed, it names your signature dishes (or favorites) there,
+ * or campus favorites when you have none; tap it to drop down every favorite of yours it's serving.
+ */
+function Hero({
+  meal,
+  rows,
+  best,
+  faves,
+  signatures,
+}: {
+  meal: string;
+  rows: MenuRow[];
+  best?: string;
+  faves: MenuRow[];
+  signatures: SignatureSet;
+}) {
+  const [open, setOpen] = useState(false);
+  const sigs = faves.filter((r) => isSignature(r, signatures));
+  const named = (sigs.length ? sigs : faves).map(titleOf);
+  const top = named.length
+    ? named.slice(0, 3)
     : dedupeByDish(rows.filter((r) => r.hall_id === best && r.featured))
         .sort((a, b) => b.likes - a.likes)
         .slice(0, 3)
         .map(titleOf);
+  const more = faves.length - Math.min(named.length, 3);
   const hall = rows.find((r) => r.hall_id === best)?.hall;
+  const canOpen = faves.length > 0;
+  const toggle = () => {
+    Haptics.selectionAsync();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen((o) => !o);
+  };
   return (
-    <LinearGradient
-      colors={[colors.terp, colors.terpDark]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.hero]}
+    <Pressable
+      onPress={canOpen ? toggle : undefined}
+      disabled={!canOpen}
+      accessibilityRole={canOpen ? 'button' : undefined}
+      accessibilityState={canOpen ? { expanded: open } : undefined}
+      accessibilityHint={canOpen ? 'Shows your favorites served here' : undefined}
+      style={({ pressed }) => [{ marginBottom: 24 }, pressed && { transform: [{ scale: 0.98 }] }]}
     >
-      <Text style={styles.heroKicker}>Best for {meal}</Text>
-      <Text style={styles.heroHall}>{hall ?? 'Nothing posted yet'}</Text>
-      {top.length > 0 && <Text style={styles.heroDishes}>{favorites?.length ? '♥ ' : ''}
-          {top.join('  ·  ')}
-          {favorites && favorites.length > 3 ? `  +${favorites.length - 3} more` : ''}</Text>}
-    </LinearGradient>
+      <LinearGradient colors={[colors.terp, colors.terpDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={[styles.heroKicker, { flex: 1 }]}>Best for {meal}</Text>
+          {canOpen && <Text style={[styles.heroChevron, open && { transform: [{ rotate: '90deg' }] }]}>›</Text>}
+        </View>
+        <Text style={styles.heroHall}>{hall ?? 'Nothing posted yet'}</Text>
+        {!open && top.length > 0 && (
+          <Text style={styles.heroDishes}>
+            {sigs.length ? '★ ' : named.length ? '♥ ' : ''}
+            {top.join('  ·  ')}
+            {named.length && more > 0 ? `  +${more} more` : ''}
+          </Text>
+        )}
+        {open && (
+          <View style={styles.heroList}>
+            {faves.map((r) => {
+              const sig = isSignature(r, signatures);
+              return (
+                <View key={groupKey(r)} style={styles.heroRow}>
+                  <Text style={[styles.heroMark, sig && { color: colors.gold }]}>{sig ? '★' : '♥'}</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={styles.heroRowName}>
+                      {titleOf(r)}
+                    </Text>
+                    <Text numberOfLines={1} style={styles.heroRowStation}>
+                      {r.station}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </LinearGradient>
+    </Pressable>
   );
 }
 
@@ -238,6 +329,7 @@ function HallSection({
   rows,
   curated,
   swipes,
+  signatures,
   filters,
   meal,
   open,
@@ -252,6 +344,7 @@ function HallSection({
   rows: MenuRow[];
   curated: boolean;
   swipes: SwipeMap;
+  signatures: SignatureSet;
   filters: Filters;
   meal: string;
   open: boolean;
@@ -264,11 +357,14 @@ function HallSection({
 }) {
   const ateHere = checkIn?.hall_id === hallId;
   const [showFull, setShowFull] = useState(false);
-  const featured = rankRows(
-    dedupeByDish(
-      rows.filter((r) => passesFilters(r, filters) && isShown(r, curated, swipes) && tierOf(r, swipes) !== 'disliked'),
+  const featured = bySignature(
+    rankRows(
+      dedupeByDish(
+        rows.filter((r) => passesFilters(r, filters) && isShown(r, curated, swipes) && tierOf(r, swipes) !== 'disliked'),
+      ),
+      swipes,
     ),
-    swipes,
+    signatures,
   );
   const featuredKeys = new Set(featured.map(groupKey));
   const rest = [...new Set(rows.filter((r) => !featuredKeys.has(groupKey(r))).map(titleOf))];
@@ -305,7 +401,11 @@ function HallSection({
                 />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text numberOfLines={1} style={styles.dishName}>
-                    {tierOf(r, swipes) === 'liked' && <Text style={{ color: colors.terp }}>♥ </Text>}
+                    {isSignature(r, signatures) ? (
+                      <Text style={{ color: colors.gold }}>★ </Text>
+                    ) : (
+                      tierOf(r, swipes) === 'liked' && <Text style={{ color: colors.terp }}>♥ </Text>
+                    )}
                     {titleOf(r)}
                   </Text>
                   <Text numberOfLines={1} style={styles.small}>
@@ -533,7 +633,20 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.lg,
   },
-  hero: { borderRadius: radius.lg, padding: 20, marginBottom: 24 },
+  hero: { borderRadius: radius.lg, padding: 20 },
+  heroChevron: { color: 'rgba(255,255,255,0.8)', fontSize: 22, fontWeight: '600' },
+  heroList: { marginTop: 12, borderTopColor: 'rgba(255,255,255,0.25)', borderTopWidth: StyleSheet.hairlineWidth },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    borderBottomColor: 'rgba(255,255,255,0.15)',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  heroMark: { color: colors.white, fontSize: 16, width: 18, textAlign: 'center' },
+  heroRowName: { color: colors.white, fontSize: 16, fontWeight: '600' },
+  heroRowStation: { color: 'rgba(255,255,255,0.75)', fontSize: 12 },
   heroKicker: { color: 'rgba(255,255,255,0.8)', fontSize: 14 },
   heroHall: { color: colors.white, fontSize: 26, fontWeight: '700', marginTop: 4 },
   heroDishes: { color: 'rgba(255,255,255,0.9)', fontSize: 14, marginTop: 8 },

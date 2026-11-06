@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -17,7 +17,7 @@ const FILL = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as c
 
 /**
  * Two stacked cards: drag the top one (or tap the buttons) to like or pass.
- * Same behavior as the web app's SwipeDeck.
+ * The ★ button likes it as a signature dish (the ones the morning heads-up is about).
  */
 export function SwipeDeck({
   cards,
@@ -25,19 +25,22 @@ export function SwipeDeck({
   enterFrom,
   onSwipe,
   onUndo,
+  onDragChange,
 }: {
   cards: DeckFood[];
   /** Bumped on every swipe and undo, so a card that loops back remounts fresh. */
   round: number;
   /** After an undo, the card flies back in from the side it left. */
   enterFrom?: -1 | 1;
-  onSwipe: (card: DeckFood, liked: boolean) => void;
+  onSwipe: (card: DeckFood, liked: boolean, signature?: boolean) => void;
   onUndo?: () => void;
+  /** True while a card is being dragged, so a parent ScrollView can stop scrolling. */
+  onDragChange?: (dragging: boolean) => void;
 }) {
   const top = cards[0];
   const next = cards[1];
   // The top card registers its fling here so the buttons below can trigger it.
-  const fling = useRef<(liked: boolean) => void>(undefined);
+  const fling = useRef<(liked: boolean, signature?: boolean) => void>(undefined);
   const leaving = useRef(false);
   if (!top) return null;
 
@@ -51,17 +54,11 @@ export function SwipeDeck({
           enterFrom={enterFrom}
           flingRef={fling}
           leavingRef={leaving}
-          onSwipe={(liked) => onSwipe(top, liked)}
+          onSwipe={(liked, signature) => onSwipe(top, liked, signature)}
+          onDragChange={onDragChange}
         />
       </View>
       <View style={styles.buttons}>
-        <Pressable
-          accessibilityLabel="Dislike"
-          onPress={() => fling.current?.(false)}
-          style={({ pressed }) => [styles.bigButton, styles.nopeButton, pressed && styles.pressed]}
-        >
-          <Text style={[styles.buttonIcon, { color: colors.terp }]}>✕</Text>
-        </Pressable>
         <Pressable
           accessibilityLabel="Undo last swipe"
           disabled={!onUndo}
@@ -72,7 +69,21 @@ export function SwipeDeck({
           }}
           style={({ pressed }) => [styles.undoButton, pressed && styles.pressed]}
         >
-          <Text style={[styles.undoIcon, { color: onUndo ? colors.gold : 'rgba(255,255,255,0.2)' }]}>↺</Text>
+          <Text style={[styles.undoIcon, { color: onUndo ? colors.text : 'rgba(255,255,255,0.2)' }]}>↺</Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Dislike"
+          onPress={() => fling.current?.(false)}
+          style={({ pressed }) => [styles.bigButton, styles.nopeButton, pressed && styles.pressed]}
+        >
+          <Text style={[styles.buttonIcon, { color: colors.terp }]}>✕</Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Signature dish: like it and get a heads-up when it's served"
+          onPress={() => fling.current?.(true, true)}
+          style={({ pressed }) => [styles.starButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.starIcon}>★</Text>
         </Pressable>
         <Pressable
           accessibilityLabel="Like"
@@ -94,29 +105,42 @@ function TopCard({
   flingRef,
   leavingRef,
   onSwipe,
+  onDragChange,
 }: {
   card: DeckFood;
   enterFrom?: -1 | 1;
-  flingRef: { current: ((liked: boolean) => void) | undefined };
+  flingRef: { current: ((liked: boolean, signature?: boolean) => void) | undefined };
   leavingRef: { current: boolean };
-  onSwipe: (liked: boolean) => void;
+  onSwipe: (liked: boolean, signature?: boolean) => void;
+  onDragChange?: (dragging: boolean) => void;
 }) {
   const x = useRef(new Animated.Value(enterFrom ? enterFrom * OFFSCREEN : 0)).current;
   // The pan handlers are created once, so they read the latest callback through a ref.
   const onSwipeRef = useRef(onSwipe);
   onSwipeRef.current = onSwipe;
+  const onDragRef = useRef(onDragChange);
+  onDragRef.current = onDragChange;
+  const [starred, setStarred] = useState(false);
   // Which side of the threshold the drag is on, so crossing it ticks once.
   const zone = useRef<-1 | 0 | 1>(0);
 
   const springBack = () => Animated.spring(x, { toValue: 0, stiffness: 400, damping: 30, mass: 1, useNativeDriver: true }).start();
 
-  const fling = (liked: boolean) => {
+  const fling = (liked: boolean, signature?: boolean) => {
     if (leavingRef.current) return;
     leavingRef.current = true;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Animated.timing(x, { toValue: liked ? OFFSCREEN : -OFFSCREEN, duration: 250, useNativeDriver: true }).start(() =>
-      onSwipeRef.current(liked),
-    );
+    if (signature) {
+      setStarred(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } else {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    }
+    Animated.timing(x, {
+      toValue: liked ? OFFSCREEN : -OFFSCREEN,
+      duration: signature ? 380 : 250,
+      delay: signature ? 120 : 0,
+      useNativeDriver: true,
+    }).start(() => onSwipeRef.current(liked, signature));
   };
   flingRef.current = fling;
 
@@ -128,6 +152,9 @@ function TopCard({
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+      // Once a card is moving sideways, keep it (don't hand it to the page's vertical scroll).
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => onDragRef.current?.(true),
       onPanResponderMove: (_, g) => {
         if (leavingRef.current) return;
         x.setValue(g.dx);
@@ -137,6 +164,7 @@ function TopCard({
       },
       onPanResponderRelease: (_, g) => {
         zone.current = 0;
+        onDragRef.current?.(false);
         if (leavingRef.current) return;
         if (g.dx > THRESHOLD || g.vx > VELOCITY) flingRef.current?.(true);
         else if (g.dx < -THRESHOLD || g.vx < -VELOCITY) flingRef.current?.(false);
@@ -144,6 +172,7 @@ function TopCard({
       },
       onPanResponderTerminate: () => {
         zone.current = 0;
+        onDragRef.current?.(false);
         if (!leavingRef.current) springBack();
       },
     }),
@@ -160,12 +189,16 @@ function TopCard({
       accessibilityActions={[
         { name: 'like', label: 'Like' },
         { name: 'dislike', label: 'Dislike' },
+        { name: 'signature', label: 'Signature dish' },
       ]}
-      onAccessibilityAction={(e) => fling(e.nativeEvent.actionName === 'like')}
+      onAccessibilityAction={(e) =>
+        e.nativeEvent.actionName === 'signature' ? fling(true, true) : fling(e.nativeEvent.actionName === 'like')
+      }
     >
       <Card card={card}>
         <Animated.Text style={[styles.stamp, styles.yum, { opacity: yum }]}>YUM</Animated.Text>
         <Animated.Text style={[styles.stamp, styles.nope, { opacity: nope }]}>NOPE</Animated.Text>
+        {starred && <Text style={[styles.stamp, styles.signatureStamp]}>★ SIGNATURE</Text>}
       </Card>
     </Animated.View>
   );
@@ -191,7 +224,9 @@ function Card({ card, behind, children }: { card: DeckFood; behind?: boolean; ch
       {children}
       {card.previous !== undefined && (
         <View style={styles.previousWrap} pointerEvents="none">
-          <Text style={styles.previous}>{card.previous ? '♥ You liked this' : '✕ You passed on this'}</Text>
+          <Text style={styles.previous}>
+            {card.signature ? '★ Your signature dish' : card.previous ? '♥ You liked this' : '✕ You passed on this'}
+          </Text>
         </View>
       )}
       <View style={styles.info} pointerEvents="none">
@@ -256,6 +291,7 @@ const styles = StyleSheet.create({
   },
   yum: { left: 20, color: '#4ADE80', borderColor: '#4ADE80', transform: [{ rotate: '-12deg' }] },
   nope: { right: 20, color: colors.terp, borderColor: colors.terp, transform: [{ rotate: '12deg' }] },
+  signatureStamp: { left: 20, color: colors.gold, borderColor: colors.gold, transform: [{ rotate: '-12deg' }] },
   previousWrap: { position: 'absolute', top: 20, left: 0, right: 0, alignItems: 'center' },
   previous: {
     color: 'rgba(255,255,255,0.9)',
@@ -305,7 +341,18 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   credit: { color: 'rgba(255,255,255,0.5)', fontSize: 10, marginTop: 8 },
-  buttons: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24, paddingTop: 18, paddingBottom: 8 },
+  buttons: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 18, paddingBottom: 8 },
+  starButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    borderColor: 'rgba(255,210,0,0.45)',
+    borderWidth: 1,
+  },
+  starIcon: { color: colors.gold, fontSize: 24, fontWeight: '700' },
   bigButton: {
     width: 64,
     height: 64,

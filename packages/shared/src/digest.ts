@@ -1,7 +1,7 @@
 import { dishEmoji } from './emoji';
 import { sortMeals } from './rank';
 
-/** One liked dish on today's menu, as returned by the `digest_jobs` RPC. */
+/** One signature dish on today's menu, as returned by the `digest_jobs` RPC. */
 export interface DigestDish {
   name: string;
   /** Campus-wide likes; the most-liked favorite is the one a meal's line names. */
@@ -52,7 +52,7 @@ export function formatDigest(dishes: readonly DigestDish[]): DigestMessage {
   });
   const n = dishes.length;
   return {
-    title: n === 1 ? 'A favorite is on today’s menu' : `${n} favorites on today’s menu`,
+    title: n === 1 ? 'A signature dish is on today’s menu' : `${n} signature dishes on today’s menu`,
     body: lines.join('\n'),
     url: '/',
   };

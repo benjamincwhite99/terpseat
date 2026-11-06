@@ -37,6 +37,18 @@ export interface MenuRow {
  */
 export type SwipeMap = ReadonlyMap<string, boolean>;
 
+/**
+ * Signature dishes (★): the liked dishes a student would walk to a hall for.
+ * Same keys as SwipeMap (`groupKey`). They drive the "Best for" pick and the
+ * morning digest; plain likes only break ties.
+ */
+export type SignatureSet = ReadonlySet<string>;
+
+const NO_SIGNATURES: SignatureSet = new Set();
+
+export const isSignature = (row: Pick<MenuRow, 'dish_id' | 'food_id'>, signatures: SignatureSet) =>
+  signatures.has(groupKey(row));
+
 export interface Filters {
   dietPrefs: readonly string[];
   hiddenAllergens: readonly string[];
@@ -120,16 +132,24 @@ export interface HallPick {
   hallId: string;
   hall: string;
   score: number;
-  /** The user's liked dishes at this hall for this meal, best first. */
+  /** The user's liked dishes at this hall for this meal, signature dishes first. */
   favorites: string[];
+  /** The signature dishes among them. */
+  signatures: string[];
 }
 
 /**
- * Score each hall for one meal: liked dishes dominate, disliked ones subtract,
- * and community popularity of not-yet-swiped dishes breaks ties.
+ * Score each hall for one meal: signature dishes decide it outright (one beats
+ * any number of plain likes), then liked dishes, minus disliked ones, with
+ * community popularity of not-yet-swiped dishes breaking ties.
  * Rows should already be filtered to one meal and to highlighted items.
  */
-export function recommendHalls(rows: readonly MenuRow[], swipes: SwipeMap, filters: Filters): HallPick[] {
+export function recommendHalls(
+  rows: readonly MenuRow[],
+  swipes: SwipeMap,
+  filters: Filters,
+  signatures: SignatureSet = NO_SIGNATURES,
+): HallPick[] {
   const byHall = new Map<string, HallPick>();
   const seen = new Set<string>();
   for (const r of rows) {
@@ -139,9 +159,12 @@ export function recommendHalls(rows: readonly MenuRow[], swipes: SwipeMap, filte
     if (seen.has(dedupe)) continue;
     seen.add(dedupe);
 
-    const pick = byHall.get(r.hall_id) ?? { hallId: r.hall_id, hall: r.hall, score: 0, favorites: [] };
+    const pick = byHall.get(r.hall_id) ?? { hallId: r.hall_id, hall: r.hall, score: 0, favorites: [], signatures: [] };
     const tier = tierOf(r, swipes);
-    if (tier === 'liked') {
+    if (tier === 'liked' && isSignature(r, signatures)) {
+      pick.score += 100;
+      pick.signatures.push(titleOf(r));
+    } else if (tier === 'liked') {
       pick.score += 3;
       pick.favorites.push(titleOf(r));
     } else if (tier === 'disliked') {
@@ -151,6 +174,7 @@ export function recommendHalls(rows: readonly MenuRow[], swipes: SwipeMap, filte
     }
     byHall.set(r.hall_id, pick);
   }
+  for (const p of byHall.values()) p.favorites = [...p.signatures, ...p.favorites];
   return [...byHall.values()].sort((a, b) => b.score - a.score || a.hall.localeCompare(b.hall));
 }
 

@@ -122,11 +122,14 @@ describe('digest_jobs', () => {
     await as(null, `update profiles set last_digest_on = null, notify_hour = 8`);
     await as(null, `delete from push_subscriptions`);
     await as(ALICE, `select save_push_subscription('https://push/alice', 'p', 'a')`);
+    // Only signature dishes reach the digest (20261112000000_signature_dishes.sql).
+    await as(null, `update dish_swipes set signature = true where liked`);
+    await as(null, `update food_favorites set signature = true`);
     const r = await as(null, `select dishes from digest_jobs(current_date, 8)`);
     return r.rows[0]?.dishes as { name: string; likes: number; where: { hall: string; meals: string[] }[] }[] | undefined;
   };
 
-  it('includes search favorites and dish likes', async () => {
+  it('includes signature search favorites and signature dishes', async () => {
     const dishes = await run();
     expect(dishes).toEqual([
       { name: 'Kimchi Fried Rice', likes: 1, where: [{ hall: 'the Y', meals: ['lunch'] }] },

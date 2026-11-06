@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import * as Haptics from 'expo-haptics';
 import { SearchSheet } from '../../components/SearchSheet';
 import { Disclosure, Group, IconTile, Note, Row, SwitchRow } from '../../components/ui';
 import {
@@ -13,6 +14,7 @@ import {
   useHalls,
   useProfile,
   useReportedChat,
+  useSetSignature,
   useUnblockAll,
   useUnswipe,
   useUpdateProfile,
@@ -186,7 +188,7 @@ function Notifications({ userId, profile }: { userId: string; profile: Profile }
       footer={
         permission === 'denied'
           ? 'Notifications are turned off for TerpsEat in the iPhone Settings app.'
-          : 'One notification on days your favorites are served: the best pick for each meal.'
+          : 'One notification on days your ★ signature dishes are served: the best pick for each meal.'
       }
     >
       <Row
@@ -228,6 +230,7 @@ function Favorites({ userId }: { userId: string }) {
   const faves = useFavorites(userId);
   const unswipe = useUnswipe(userId);
   const unfavorite = useFoodFavorite(userId);
+  const setSignature = useSetSignature(userId);
   const [searching, setSearching] = useState(false);
   const list = faves.data ?? [];
 
@@ -235,11 +238,22 @@ function Favorites({ userId }: { userId: string }) {
     key.startsWith('food:') ? unfavorite.mutate({ foodId: key.slice(5), on: false }) : unswipe.mutate(key);
 
   return (
-    <Group title="Favorites">
+    <Group title="Favorites" footer="★ Signature dishes are the ones your morning heads-up is about.">
       <Disclosure icon={<IconTile color={colors.terp} glyph="♥" />} label="Your favorites" summary={faves.data ? list.length : ''}>
         {list.length === 0 && <Note>Nothing yet. Go swipe!</Note>}
         {list.map((f) => (
           <View key={f.key} style={styles.fave}>
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                setSignature.mutate({ key: f.key, on: !f.signature });
+              }}
+              hitSlop={8}
+              accessibilityLabel={f.signature ? `Remove ${f.name} from signature dishes` : `Make ${f.name} a signature dish`}
+              accessibilityState={{ selected: f.signature }}
+            >
+              <Text style={{ color: f.signature ? colors.gold : colors.mute, fontSize: 18 }}>{f.signature ? '★' : '☆'}</Text>
+            </Pressable>
             <Text numberOfLines={1} style={styles.faveName}>
               {f.name}
             </Text>

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-screens/experimental';
+import { useFocusEffect } from 'expo-router';
 import { dishesToday, mealsLabel, orderDeck } from '@terpseat/shared';
+import { CuisineBrowser } from '../components/CuisineBrowser';
 import { SearchSheet } from '../components/SearchSheet';
 import { SignInCard } from '../components/SignInCard';
 import { SwipeDeck } from '../components/SwipeDeck';
@@ -10,6 +12,7 @@ import {
   todayISO,
   useMenu,
   useProfile,
+  useSignatures,
   useSwipe,
   useSwipeDeck,
   useSwipes,
@@ -21,9 +24,11 @@ import {
 import { useSession } from '../lib/session';
 import { colors } from '../lib/theme';
 
-// Native tabs only inset a ScrollView for the tab bar, so this non-scrolling screen
-// uses react-native-screens' SafeAreaView, which includes the tab bar on iOS.
+// react-native-screens' SafeAreaView includes the tab bar on iOS, so the ScrollView inside
+// it ends above the tab bar and the deck can be sized to exactly fill what's visible.
 const EDGES = { top: true, bottom: true } as const;
+/** How much of the cuisine list peeks above the fold, so it's clear the page scrolls. */
+const PEEK = 52;
 
 export default function SwipeScreen() {
   const { session, loading } = useSession();
@@ -48,7 +53,7 @@ export default function SwipeScreen() {
       {userId && profile ? (
         <SignedInSwipe userId={userId} profile={profile} />
       ) : (
-        <View style={styles.body}>
+        <View style={[styles.body, { flex: 1 }]}>
           <Text style={styles.h1}>Swipe</Text>
           <Text style={styles.subtitle}> </Text>
           <SwipeSkeleton />
@@ -62,12 +67,18 @@ interface Undo {
   dishId: string;
   /** The swipe before this one (undefined = it hadn't been rated). */
   prev: boolean | undefined;
+  /** Whether it was a signature dish before this swipe. */
+  prevSig: boolean;
   liked: boolean;
 }
 
-/** Same flow as the web app's Swipe page: a looping deck with undo. */
+/**
+ * A looping deck with undo, shuffled on every visit, and "Browse by cuisine"
+ * below it (scroll down).
+ */
 function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }) {
   const swipes = useSwipes(userId).data;
+  const signatures = useSignatures(userId).data;
   const deck = useSwipeDeck(userId);
   const swipe = useSwipe(userId);
   const unswipe = useUnswipe(userId);
@@ -98,12 +109,26 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
   const [round, setRound] = useState(0);
   const [history, setHistory] = useState<Undo[]>([]);
   const [enterFrom, setEnterFrom] = useState<-1 | 1>();
-  const ready = deck.isSuccess && !!swipes && !menu.isLoading;
+  const [viewport, setViewport] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const ready = deck.isSuccess && !!swipes && !!signatures && !menu.isLoading;
   useEffect(() => {
     if (!ready || queue) return;
     const items = deck.data.map((d) => ({ dishId: d.dish_id, daysServed: d.days_served ?? 0, swipedAt: d.swiped_at }));
-    setQueue(orderDeck(items, swipes, new Map([...today].map(([id, t]) => [id, t.likes]))));
-  }, [ready]);
+    const todayLikes = new Map([...today].map(([id, t]) => [id, t.likes]));
+    setQueue(orderDeck(items, swipes, todayLikes, { onboarded: !!profile.onboarded_at }));
+  }, [ready, queue]);
+  // Tabs stay mounted, so drop the order on leaving: every visit gets a fresh shuffle.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setQueue(undefined);
+        setHistory([]);
+        setEnterFrom(undefined);
+      },
+      [],
+    ),
+  );
   // Diet or allergy changes reload the deck with different dishes.
   useEffect(() => {
     if (queue && deck.data) setQueue(queue.filter((id) => byId.has(id)));
@@ -123,13 +148,16 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
   const cards: DeckFood[] = (queue ?? []).slice(0, 2).flatMap((id) => {
     const d = byId.get(id);
     if (!d) return [];
-    return [{ ...d, where: today.get(id)?.where, previous: swipes?.get(id) }];
+    return [{ ...d, where: today.get(id)?.where, previous: swipes?.get(id), signature: signatures?.has(id) }];
   });
 
-  const onSwipe = (card: DeckFood, liked: boolean) => {
+  /** `signature` true = the ★ button: like it and make it a signature dish. */
+  const onSwipe = (card: DeckFood, liked: boolean, signature?: boolean) => {
     const prev = swipes?.get(card.dish_id);
-    if (prev !== liked) swipe.mutate({ dishId: card.dish_id, liked });
-    setHistory((h) => [...h.slice(-29), { dishId: card.dish_id, prev, liked }]);
+    const prevSig = !!signatures?.has(card.dish_id);
+    // A plain like keeps an existing star; a dislike clears it.
+    if (prev !== liked || (signature && !prevSig)) swipe.mutate({ dishId: card.dish_id, liked, signature });
+    setHistory((h) => [...h.slice(-29), { dishId: card.dish_id, prev, prevSig, liked }]);
     setQueue((q) => (q ? [...q.filter((id) => id !== card.dish_id), card.dish_id] : q));
     setEnterFrom(undefined);
     setRound((r) => r + 1);
@@ -139,7 +167,7 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
     const last = history.at(-1);
     if (!last) return;
     if (last.prev === undefined) unswipe.mutate(last.dishId);
-    else if (last.prev !== last.liked) swipe.mutate({ dishId: last.dishId, liked: last.prev });
+    else swipe.mutate({ dishId: last.dishId, liked: last.prev, signature: last.prevSig });
     setHistory((h) => h.slice(0, -1));
     setQueue((q) => (q ? [last.dishId, ...q.filter((id) => id !== last.dishId)] : q));
     setEnterFrom(last.liked ? 1 : -1);
@@ -153,52 +181,64 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
   const error = deck.error ?? menu.error;
 
   return (
-    <View style={styles.body}>
-      <View style={styles.header}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.h1}>{onboarding ? "What's good?" : 'Swipe'}</Text>
-          <Text style={styles.subtitle}>{ready ? subtitle : ' '}</Text>
+    <ScrollView
+      style={{ flex: 1 }}
+      scrollEnabled={!dragging}
+      showsVerticalScrollIndicator={false}
+      contentInsetAdjustmentBehavior="never"
+      onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
+    >
+      <View style={[styles.body, { height: viewport > 0 ? Math.max(viewport - PEEK, 420) : 560 }]}>
+        <View style={styles.header}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.h1}>{onboarding ? "What's good?" : 'Swipe'}</Text>
+            <Text style={styles.subtitle}>{ready ? subtitle : ' '}</Text>
+          </View>
+          <Pressable
+            onPress={() => setSearching(true)}
+            accessibilityLabel="Search the full menu"
+            style={({ pressed }) => [styles.search, pressed && { transform: [{ scale: 0.95 }] }]}
+          >
+            <Text style={styles.searchText}>⌕  Search</Text>
+          </Pressable>
         </View>
-        <Pressable
-          onPress={() => setSearching(true)}
-          accessibilityLabel="Search the full menu"
-          style={({ pressed }) => [styles.search, pressed && { transform: [{ scale: 0.95 }] }]}
-        >
-          <Text style={styles.searchText}>⌕  Search</Text>
-        </Pressable>
-      </View>
-      <SearchSheet userId={userId} visible={searching} onClose={() => setSearching(false)} />
-      <View style={styles.progressTrack}>
-        {ready && total > 0 && (
-          <View style={[styles.progressFill, { width: `${((total - unrated) / total) * 100}%` }]} />
+        <SearchSheet userId={userId} visible={searching} onClose={() => setSearching(false)} />
+        <View style={styles.progressTrack}>
+          {ready && total > 0 && (
+            <View style={[styles.progressFill, { width: `${((total - unrated) / total) * 100}%` }]} />
+          )}
+        </View>
+
+        {error ? (
+          <Text style={styles.error}>Couldn't load dishes: {(error as Error).message}</Text>
+        ) : !ready || !queue ? (
+          <SwipeSkeleton />
+        ) : cards.length > 0 ? (
+          <SwipeDeck
+            cards={cards}
+            round={round}
+            enterFrom={enterFrom}
+            onSwipe={onSwipe}
+            onUndo={history.length > 0 ? onUndo : undefined}
+            onDragChange={setDragging}
+          />
+        ) : (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No dishes match your filters</Text>
+            <Text style={styles.emptyBody}>Loosen your diet or allergy settings to see more.</Text>
+          </View>
         )}
       </View>
-
-      {error ? (
-        <Text style={styles.error}>Couldn't load dishes: {(error as Error).message}</Text>
-      ) : !ready || !queue ? (
-        <SwipeSkeleton />
-      ) : cards.length > 0 ? (
-        <SwipeDeck
-          cards={cards}
-          round={round}
-          enterFrom={enterFrom}
-          onSwipe={onSwipe}
-          onUndo={history.length > 0 ? onUndo : undefined}
-        />
-      ) : (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>No dishes match your filters</Text>
-          <Text style={styles.emptyBody}>Loosen your diet or allergy settings to see more.</Text>
-        </View>
+      {ready && deck.data.length > 0 && (
+        <CuisineBrowser userId={userId} dishes={deck.data} swipes={swipes} signatures={signatures} />
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
-  body: { flex: 1, paddingHorizontal: 16, paddingBottom: 8 },
+  body: { paddingHorizontal: 16, paddingBottom: 8 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   search: {
     marginTop: 14,

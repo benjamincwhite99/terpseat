@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { localDate, type MenuRow, type PhotoCredit, type SwipeMap } from '@terpseat/shared';
+import { localDate, type MenuRow, type PhotoCredit, type SignatureSet, type SwipeMap } from '@terpseat/shared';
 import { publicDb, SCHOOL, supabase, TIMEZONE } from './supabase';
 import { xpMayHaveChanged } from './xp-events';
 
@@ -98,6 +98,73 @@ export function useSwipes(userId: string | undefined) {
   });
 }
 
+/**
+ * The user's signature dishes (★), same keys as the swipes map: dish ids, and
+ * `food:<food_id>` for starred search favorites. Only these trigger the morning digest.
+ */
+export function useSignatures(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['signatures', userId],
+    enabled: !!userId,
+    queryFn: async (): Promise<SignatureSet> => {
+      const [dishes, foods] = await Promise.all([
+        supabase.from('dish_swipes').select('dish_id').eq('signature', true).limit(5000),
+        supabase.from('food_favorites').select('food_id').eq('signature', true).limit(5000),
+      ]);
+      return new Set([
+        ...(unwrap(dishes) as { dish_id: string }[]).map((r) => r.dish_id),
+        ...(unwrap(foods) as { food_id: string }[]).map((r) => `food:${r.food_id}`),
+      ]);
+    },
+  });
+}
+
+/** Optimistically add or remove one signature. */
+function patchSignatures(qc: QueryClient, userId: string | undefined, key: string, on: boolean) {
+  const prev = qc.getQueryData<SignatureSet>(['signatures', userId]);
+  const next = new Set(prev ?? []);
+  if (on) next.add(key);
+  else next.delete(key);
+  qc.setQueryData(['signatures', userId], next);
+  return prev;
+}
+
+/**
+ * Star or unstar a dish (or search favorite, key `food:<id>`). Starring also likes it.
+ */
+export function useSetSignature(userId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ key, on }: { key: string; on: boolean }) =>
+      unwrap(
+        key.startsWith('food:')
+          ? await supabase
+              .from('food_favorites')
+              .upsert({ user_id: userId!, food_id: key.slice(5), signature: on }, { onConflict: 'user_id,food_id' })
+          : await supabase
+              .from('dish_swipes')
+              .upsert({ user_id: userId!, dish_id: key, liked: true, signature: on }, { onConflict: 'user_id,dish_id' }),
+      ),
+    onMutate: async ({ key, on }) => {
+      await Promise.all([
+        qc.cancelQueries({ queryKey: ['swipes', userId] }),
+        qc.cancelQueries({ queryKey: ['signatures', userId] }),
+      ]);
+      const { prev } = patchSwipes(qc, userId, key, true);
+      return { prev, prevSig: patchSignatures(qc, userId, key, on) };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(['swipes', userId], ctx.prev);
+      if (ctx?.prevSig) qc.setQueryData(['signatures', userId], ctx.prevSig);
+    },
+    onSuccess: xpMayHaveChanged,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['favorites', userId] });
+      qc.invalidateQueries({ queryKey: ['stats', userId] });
+    },
+  });
+}
+
 /** Patch the signed-in user's profile (optimistic). */
 export function useUpdateProfile(userId: string | undefined) {
   const qc = useQueryClient();
@@ -134,6 +201,8 @@ export interface DeckFood {
   where?: string;
   /** The user's current swipe, when the card is a re-rate. */
   previous?: boolean;
+  /** Already one of the user's signature dishes. */
+  signature?: boolean;
 }
 
 /** One row of the swipe_deck RPC: a curated dish plus the caller's swipe. */
@@ -165,18 +234,29 @@ function patchSwipes(qc: QueryClient, userId: string | undefined, key: string, l
 export function useSwipe(userId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ dishId, liked }: { dishId: string; liked: boolean }) =>
-      unwrap(
+    /** `signature` undefined keeps the current star on a like; a dislike always clears it. */
+    mutationFn: async ({ dishId, liked, signature }: { dishId: string; liked: boolean; signature?: boolean }) => {
+      const sig = liked ? signature : false;
+      return unwrap(
         await supabase
           .from('dish_swipes')
-          .upsert({ user_id: userId!, dish_id: dishId, liked }, { onConflict: 'user_id,dish_id' }),
-      ),
-    // Optimistic, so Today updates instantly.
-    onMutate: async ({ dishId, liked }) => {
-      await qc.cancelQueries({ queryKey: ['swipes', userId] });
-      return patchSwipes(qc, userId, dishId, liked);
+          .upsert(
+            { user_id: userId!, dish_id: dishId, liked, ...(sig === undefined ? {} : { signature: sig }) },
+            { onConflict: 'user_id,dish_id' },
+          ),
+      );
     },
-    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['swipes', userId], ctx.prev),
+    // Optimistic, so Today updates instantly.
+    onMutate: async ({ dishId, liked, signature }) => {
+      await qc.cancelQueries({ queryKey: ['swipes', userId] });
+      const sig = liked ? signature : false;
+      const prevSig = sig === undefined ? undefined : patchSignatures(qc, userId, dishId, sig);
+      return { ...patchSwipes(qc, userId, dishId, liked), prevSig };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(['swipes', userId], ctx.prev);
+      if (ctx?.prevSig) qc.setQueryData(['signatures', userId], ctx.prevSig);
+    },
     onSuccess: xpMayHaveChanged,
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['stats', userId] });
@@ -192,6 +272,7 @@ export function useUnswipe(userId: string | undefined) {
       unwrap(await supabase.from('dish_swipes').delete().eq('user_id', userId!).eq('dish_id', dishId)),
     onMutate: async (dishId) => {
       await qc.cancelQueries({ queryKey: ['swipes', userId] });
+      patchSignatures(qc, userId, dishId, false);
       return patchSwipes(qc, userId, dishId, undefined);
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['swipes', userId], ctx.prev),
@@ -425,26 +506,28 @@ export interface Favorite {
   /** `dish_id`, or `food:<food_id>` for a search favorite (matches the swipes map). */
   key: string;
   name: string;
+  signature: boolean;
 }
 
-/** The user's favorites (liked dishes and search favorites), newest first. */
+/** The user's favorites (liked dishes and search favorites), signature dishes first, then newest first. */
 export function useFavorites(userId: string | undefined) {
   return useQuery({
     queryKey: ['favorites', userId],
     enabled: !!userId,
     queryFn: async () => {
       const [dishes, foods] = await Promise.all([
-        supabase.from('dish_swipes').select('dish_id, updated_at, dishes(name)').eq('liked', true).limit(500),
-        supabase.from('food_favorites').select('food_id, created_at, foods(name)').limit(500),
+        supabase.from('dish_swipes').select('dish_id, signature, updated_at, dishes(name)').eq('liked', true).limit(500),
+        supabase.from('food_favorites').select('food_id, signature, created_at, foods(name)').limit(500),
       ]);
-      const d = unwrap(dishes) as unknown as { dish_id: string; updated_at: string; dishes: { name: string } }[];
-      const f = unwrap(foods) as unknown as { food_id: string; created_at: string; foods: { name: string } }[];
+      type Row = { signature: boolean; dishes?: { name: string }; foods?: { name: string } };
+      const d = unwrap(dishes) as unknown as (Row & { dish_id: string; updated_at: string })[];
+      const f = unwrap(foods) as unknown as (Row & { food_id: string; created_at: string })[];
       return [
-        ...d.map((r) => ({ key: r.dish_id, name: r.dishes.name, at: r.updated_at })),
-        ...f.map((r) => ({ key: `food:${r.food_id}`, name: r.foods.name, at: r.created_at })),
+        ...d.map((r) => ({ key: r.dish_id, name: r.dishes!.name, signature: r.signature, at: r.updated_at })),
+        ...f.map((r) => ({ key: `food:${r.food_id}`, name: r.foods!.name, signature: r.signature, at: r.created_at })),
       ]
-        .sort((a, b) => b.at.localeCompare(a.at))
-        .map(({ key, name }): Favorite => ({ key, name }));
+        .sort((a, b) => Number(b.signature) - Number(a.signature) || b.at.localeCompare(a.at))
+        .map(({ key, name, signature }): Favorite => ({ key, name, signature }));
     },
   });
 }
@@ -461,6 +544,7 @@ export function useFoodFavorite(userId: string | undefined) {
       ),
     onMutate: async ({ foodId, on }) => {
       await qc.cancelQueries({ queryKey: ['swipes', userId] });
+      if (!on) patchSignatures(qc, userId, `food:${foodId}`, false);
       return patchSwipes(qc, userId, `food:${foodId}`, on ? true : undefined);
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['swipes', userId], ctx.prev),

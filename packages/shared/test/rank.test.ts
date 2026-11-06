@@ -160,3 +160,28 @@ describe('search favorites', () => {
     expect(picks[0]).toMatchObject({ hallId: 'y', favorites: ['Kimchi Fried Rice'] });
   });
 });
+
+describe('recommendHalls with signature dishes', () => {
+  it('one signature dish beats a pile of plain likes', () => {
+    const rows = [
+      row({ name: 'Caesar Salad', hall_id: '251' }),
+      row({ name: 'Fries', hall_id: '251' }),
+      row({ name: 'Hash Browns', hall_id: '251' }),
+      row({ name: 'Orange Chicken', hall_id: 'y' }),
+      row({ name: 'Rice', hall_id: 'y' }),
+    ];
+    const swipes = new Map(['Caesar Salad', 'Fries', 'Hash Browns', 'Orange Chicken', 'Rice'].map((n) => [`d-${n}`, true]));
+    const [best] = recommendHalls(rows, swipes, none, new Set(['d-Orange Chicken']));
+    expect(best).toMatchObject({ hallId: 'y', signatures: ['Orange Chicken'], favorites: ['Orange Chicken', 'Rice'] });
+  });
+
+  it('ignores a signature on a disliked dish', () => {
+    const rows = [row({ name: 'Orange Chicken', hall_id: 'y' }), row({ name: 'Fries', hall_id: 's' })];
+    const swipes = new Map([
+      ['d-Orange Chicken', false],
+      ['d-Fries', true],
+    ]);
+    const [best] = recommendHalls(rows, swipes, none, new Set(['d-Orange Chicken']));
+    expect(best).toMatchObject({ hallId: 's', signatures: [] });
+  });
+});

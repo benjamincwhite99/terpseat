@@ -45,8 +45,8 @@ beforeAll(async () => {
     update foods f set dish_id = d.id from dishes d where d.name = f.name;
     insert into menu_items (food_id, hall_id, date, meal)
       select f.id, h.id, '${DATE}', m from foods f, halls h, (values ('lunch'), ('dinner')) v(m) where h.source_id = '19';
-    insert into dish_swipes (user_id, dish_id, liked)
-      select u, d.id, true from dishes d, (values ('${ALICE}'::uuid), ('${BOB}'::uuid)) v(u);
+    insert into dish_swipes (user_id, dish_id, liked, signature)
+      select u, d.id, true, true from dishes d, (values ('${ALICE}'::uuid), ('${BOB}'::uuid)) v(u);
     update profiles set hidden_allergens = '{nuts}' where user_id = '${BOB}';
     update profiles set notify_hour = 9 where user_id = '${BOB}';
   `);
@@ -71,7 +71,7 @@ describe('save_push_subscription', () => {
 });
 
 describe('digest_jobs', () => {
-  it('returns only users due this hour, with their liked dishes served today', async () => {
+  it('returns only users due this hour, with their signature dishes served today', async () => {
     await save(ALICE, 'https://push/alice');
     await save(BOB, 'https://push/bob');
     const r = await as(null, `select user_id, endpoint, dishes from digest_jobs($1, 8)`, [DATE]);
@@ -92,7 +92,7 @@ describe('digest_jobs', () => {
     expect((r.rows[0]!.dishes as { name: string }[]).map((d) => d.name)).toEqual(['Orange Chicken']);
   });
 
-  it('skips users with nothing liked on the menu', async () => {
+  it('skips users with no signature dish on the menu', async () => {
     await as(null, `update profiles set last_digest_on = null`);
     const r = await as(null, `select * from digest_jobs('2026-12-25', 8)`);
     expect(r.rows).toHaveLength(0);

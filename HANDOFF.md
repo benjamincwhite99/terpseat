@@ -21,7 +21,10 @@ The owner is also the admin: they curate which dishes appear and moderate the ch
 
 **Product decisions (don't re-ask):**
 - Free tiers only.
-- Swipes are like/dislike only.
+- Swipes are like/dislike, plus **★ Signature dishes** (2026-11-06). A like (♥) means "I'd eat it". A signature means "I'd walk to a hall for it" (orange chicken, not fries). **Only signatures trigger the morning digest**, and they decide the "Best for <meal>" hall: one signature outweighs any number of likes. A signature is always also a like.
+- The Swipe deck is **shuffled on every visit**. On the first run it shows today's unrated dishes, then other unrated ones, then rated ones, each group shuffled. Once the user is onboarded, everything is shuffled together.
+- The Swipe tab scrolls down to **"Browse by cuisine"**: drop-downs (Chicken, Chinese & Asian, Pasta, Pizza, Indian, Mexican, …) with ♥/★ on every dish.
+- Today's "Best for" card is tappable. It drops down every favorite of the user's at that hall for this meal, with ★ ones first.
 - **Native iOS app with Expo, not a webview wrapper** (Capacitor was rejected). The PWA stays live in the meantime.
 - Google sign-in only for now. Sign in with Apple needs the $99/yr Apple Developer account, and the App Store requires it.
 - One morning push digest (shipped). **Format: one line per meal naming one dish** ("🥞 Breakfast: Pancakes at the Y"), never a list. The owner found the old "11+ things" digest unreadable.
@@ -36,7 +39,7 @@ The owner is also the admin: they curate which dishes appear and moderate the ch
 | Piece | Where | Notes |
 |---|---|---|
 | Repo | github.com/benjamincwhite99/terpseat (private) | npm workspaces monorepo |
-| Database/Auth | Supabase project **terpseat**, ref `ulwezettcnslsdcdfmjb` (us-east-1) | linked via `supabase link`; migrations in `supabase/migrations/`; all 12 applied |
+| Database/Auth | Supabase project **terpseat**, ref `ulwezettcnslsdcdfmjb` (us-east-1) | linked via `supabase link`; migrations in `supabase/migrations/`; 13 migrations; `20261112000000_signature_dishes.sql` is **not applied yet** (see Pending deploy) |
 | Scraper + digest | Cloudflare Worker `terpseat-cron` + Queues `terpseat-scrape`, `terpseat-push` | cron `0 9-17 * * *` UTC = 5am–12pm ET hourly; scrape at 5am/10am, digest every hour for users with that `notify_hour`. Deploy: `cd workers/cron && npm run deploy`. **Redeploy it whenever `packages/shared` digest/rank code changes.** |
 | Web app | Cloudflare Worker **`terpseat`** (static assets, SPA fallback), custom domains terpseat.com + www | deploy: `cd apps/web && npm run deploy` (builds, then `wrangler deploy`) |
 | iOS app | `apps/mobile` (Expo SDK 58), bundle id `com.terpseat.app`, App Store Connect app id `6831707803`, EAS project `@parzy99/terpseat` | EAS cloud builds → TestFlight; see App Store prep status |
@@ -63,8 +66,10 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
   - `classify.ts`: `categorize()` returns entree / side / plain_side / dessert / drink / topping.
   - `normalize.ts`: `foodKey()` (identity of a dish name across halls) and `displayName()`.
   - `rank.ts`: dish-aware ranking, `recommendHalls`, `dishesToday`, `isHighlighted`, `isShown` (highlighted or liked, so search favorites show up).
-  - `deck.ts`: `orderDeck()` for the infinite swipe deck (today's unrated by likes → other unrated by days served → rated, oldest swipe first).
-  - `digest.ts`: `formatDigest()` picks, per meal, the hall with the most favorites and its most-liked favorite (avoids repeating a dish across meals).
+  - `deck.ts`: `orderDeck()` for the infinite swipe deck. It's random on every visit (see Product decisions); `random` can be injected for tests.
+  - `cuisine.ts`: `cuisinesOf()` / `groupByCuisine()` use keyword rules on dish names. A dish can be in several groups. There's no DB column, so new dishes land in a group automatically.
+  - `rank.ts` also has `SignatureSet` and `isSignature`. `recommendHalls(rows, swipes, filters, signatures)` scores a signature +100 and a like +3.
+  - `digest.ts`: `formatDigest()` picks, per meal, the hall with the most signature dishes and its most-liked one (avoids repeating a dish across meals).
   - `dates.ts`: `localDate`, `defaultMeal` (meal by Eastern-time clock), `prettyDate`.
   - `levels.ts`: XP and level formula. **It's mirrored in SQL** (`level_for_xp`), so keep the two in sync.
   - Also: `emoji.ts`, `photos.ts`, `ingest.ts`.
@@ -104,7 +109,9 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
   - `category` = `coalesce(category_override, category_auto)`. Foods with no override make up the admin's **New foods** queue.
   - `menu_items` stores food × hall × date × meal.
 - `dishes`: the unit users swipe on. A food is **featured** exactly when `foods.dish_id` is set (generated column). The live data has 66 dishes with photos, covering 129 menu items.
-- `dish_swipes(user_id, dish_id, liked)`.
+- `dish_swipes(user_id, dish_id, liked, signature)`: a check constraint requires `liked` whenever `signature` is set. `food_favorites.signature` works the same way for search favorites.
+  - `digest_jobs` reads only `signature` rows.
+  - Mobile: `useSignatures` / `useSetSignature` in `lib/data.ts`. `useSwipe` takes an optional `signature`, and a dislike clears it.
 - `food_favorites(user_id, food_id)`: favorites for non-curated foods, added via search. Client-side, `useSwipes` merges them into the swipes map under `food:<food_id>` keys (matching `groupKey`).
 - `profiles.hidden_halls uuid[]`: halls the user turned off. The UI keeps at least one on.
 - `search_foods(p_school, p_query)`: ILIKE search (≥2 chars) over foods served in the last 120 days, curated dishes returned once by `dish_id`.
@@ -158,7 +165,7 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
 ## Verify after changes
 
 ```sh
-npm test && npm run typecheck          # 155 tests, all packages incl. apps/mobile
+npm test && npm run typecheck          # 171 tests; then `cd apps/mobile && npx tsc --noEmit`
 cd apps/web && npm run build           # then npm run deploy (needs owner OK)
 cd apps/mobile && npx tsc --noEmit && npx expo export --platform ios   # JS bundles without Xcode
 npm run dishes -- --dry-run            # grouping file vs live DB
@@ -225,6 +232,13 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
    - Mention in review notes: Sign in with Apple works for the reviewer, chat has report/block + 24h moderation.
 
 **Risk flagged to the owner:** "Terps"/"Terrapins" and the terrapin look are UMD trademarks. Contact UMD trademark licensing or Dining Services before submitting.
+
+## Pending deploy: signature dishes (built 2026-11-06, needs owner OK)
+Everything is built and tested locally, but none of it is deployed. Order:
+1. `npx -y supabase@2 db push --dry-run`, then `echo Y | npx -y supabase@2 db push` (migration `20261112000000_signature_dishes.sql`).
+2. `cd workers/cron && npm run deploy` (new digest title).
+3. EAS build 9 → TestFlight.
+- **Heads-up:** after step 1, nobody gets a digest until they ★ something. That includes the 8 PWA users, and the **web app has no ★ UI yet**. Either port ★ to the web or tell the testers.
 
 ## Next up (owner's options, roughly in priority order)
 

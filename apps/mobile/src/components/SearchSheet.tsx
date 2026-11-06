@@ -3,13 +3,22 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import * as Haptics from 'expo-haptics';
 import { dishEmoji } from '@terpseat/shared';
 import { Bone, Shimmer } from './Skeleton';
-import { useFoodFavorite, useSearchFoods, useSwipe, useSwipes, useUnswipe, type SearchResult } from '../lib/data';
+import {
+  useFoodFavorite,
+  useSearchFoods,
+  useSetSignature,
+  useSignatures,
+  useSwipe,
+  useSwipes,
+  useUnswipe,
+  type SearchResult,
+} from '../lib/data';
 import { colors, radius } from '../lib/theme';
 
 /**
  * Search everything UMD has served lately. Hearting a curated dish swipes it
  * right; hearting anything else saves it as a favorite, so it counts on Today
- * and in the morning heads-up all the same. Same behavior as the web app.
+ * all the same. ★ makes it a signature dish (the morning heads-up names those).
  */
 export function SearchSheet({ userId, visible, onClose }: { userId: string; visible: boolean; onClose: () => void }) {
   const [query, setQuery] = useState('');
@@ -18,6 +27,8 @@ export function SearchSheet({ userId, visible, onClose }: { userId: string; visi
   const swipe = useSwipe(userId);
   const unswipe = useUnswipe(userId);
   const favorite = useFoodFavorite(userId);
+  const signatures = useSignatures(userId).data;
+  const setSignature = useSetSignature(userId);
 
   const keyOf = (r: SearchResult) => r.dish_id ?? `food:${r.food_id}`;
   const isLiked = (r: SearchResult) => (swipes ? swipes.get(keyOf(r)) === true : r.liked);
@@ -31,6 +42,13 @@ export function SearchSheet({ userId, visible, onClose }: { userId: string; visi
     } else {
       favorite.mutate({ foodId: r.food_id!, on });
     }
+  };
+
+  const toggleStar = (r: SearchResult) => {
+    const on = !signatures?.has(keyOf(r));
+    if (on) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else Haptics.selectionAsync();
+    setSignature.mutate({ key: keyOf(r), on });
   };
 
   const q = query.trim();
@@ -61,8 +79,8 @@ export function SearchSheet({ userId, visible, onClose }: { userId: string; visi
 
         {q.length < 2 ? (
           <Text style={styles.hint}>
-            Love something that isn't in the swipe deck? Find it here and tap the heart. You'll see it on Today and in your
-            morning heads-up whenever it's served.
+            Love something that isn't in the swipe deck? Find it here and tap ♡ to see it on Today. Tap ☆ to make it a signature
+            dish and get a morning heads-up whenever it's served.
           </Text>
         ) : results.isLoading ? (
           <Shimmer label="Searching">
@@ -83,6 +101,7 @@ export function SearchSheet({ userId, visible, onClose }: { userId: string; visi
             contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
             renderItem={({ item: r, index }) => {
               const liked = isLiked(r);
+              const sig = !!signatures?.has(keyOf(r));
               return (
                 <Pressable
                   onPress={() => toggle(r)}
@@ -106,6 +125,15 @@ export function SearchSheet({ userId, visible, onClose }: { userId: string; visi
                   <View style={[styles.heart, liked && styles.heartOn]}>
                     <Text style={{ color: liked ? colors.white : colors.mute, fontSize: 18 }}>{liked ? '♥' : '♡'}</Text>
                   </View>
+                  <Pressable
+                    onPress={() => toggleStar(r)}
+                    hitSlop={6}
+                    accessibilityLabel={sig ? `Remove ${r.name} from signature dishes` : `Make ${r.name} a signature dish`}
+                    accessibilityState={{ selected: sig }}
+                    style={[styles.heart, sig && { backgroundColor: colors.gold }]}
+                  >
+                    <Text style={{ color: sig ? colors.ink : colors.mute, fontSize: 18 }}>{sig ? '★' : '☆'}</Text>
+                  </Pressable>
                 </Pressable>
               );
             }}

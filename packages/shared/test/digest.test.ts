@@ -11,7 +11,7 @@ const dish = (name: string, likes: number, ...where: [string, ...string[]][]): D
 describe('formatDigest', () => {
   it('uses a singular title for one dish', () => {
     const m = formatDigest([dish('Orange Chicken', 3, ['the Y', 'lunch'])]);
-    expect(m.title).toBe('A favorite is on today’s menu');
+    expect(m.title).toBe('A signature dish is on today’s menu');
     expect(m.body).toBe(`${e('Orange Chicken')} Lunch: Orange Chicken at the Y`);
     expect(m.url).toBe('/');
   });
@@ -22,7 +22,7 @@ describe('formatDigest', () => {
       dish('Pancakes', 5, ['the Y', 'breakfast']),
       dish('Burger', 2, ['the Y', 'lunch']),
     ]);
-    expect(m.title).toBe('3 favorites on today’s menu');
+    expect(m.title).toBe('3 signature dishes on today’s menu');
     expect(m.body).toBe(
       [
         `${e('Pancakes')} Breakfast: Pancakes at the Y`,
@@ -46,7 +46,7 @@ describe('formatDigest', () => {
       i < 3 ? dish(n, i, ['the Y', 'lunch', 'dinner'], ['South Campus', 'dinner']) : dish(n, i, ['the Y', 'lunch', 'dinner']),
     );
     const m = formatDigest(many);
-    expect(m.title).toBe('11 favorites on today’s menu');
+    expect(m.title).toBe('11 signature dishes on today’s menu');
     expect(m.body.split('\n')).toEqual([`${e('K')} Lunch: K at the Y`, `${e('J')} Dinner: J at the Y`]);
   });
 
