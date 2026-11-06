@@ -188,7 +188,7 @@ Done (web + shared):
 cd apps/mobile && source ~/.appstoreconnect/eas.env
 npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto-submit   # ~15-25 min, then TestFlight
 ```
-- Build numbers come from EAS (`appVersionSource: remote`, autoIncrement). The latest is **6**.
+- Build numbers come from EAS (`appVersionSource: remote`, autoIncrement). The latest is **8**.
 - `eas.json` submit profile has `ascAppId` and the API key path.
 - If a build needs new credentials (for example after a capability change), non-interactive mode refuses. Run it under `expect`, answering each prompt with its default (`--auto-submit` included); the script is easy to recreate.
 - Admin tasks without the web UI: a small Node script signs an ES256 JWT with the ASC key and calls `api.appstoreconnect.apple.com`. That's how the builds/processing checks, beta groups, testers, user invites, beta review details and capability changes were done.
@@ -214,7 +214,9 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 2. ~~Port everything~~ (done: Swipe/Stats/Social in build 7, the rest in build 8 except Admin Photos).
    - **Google sign-in landed on terpseat.com inside the sheet on build 6.** That means Supabase rejected `terpseat://auth-callback` and fell back to the Site URL. Check Supabase → Authentication → URL Configuration → Redirect URLs has `terpseat://**` (add `terpseat://auth-callback` too). Apple sign-in is native and unaffected.
    - The forced sign-in gate is a mild guideline 5.1.1(v) risk (Today's menus aren't account-based). If review objects, let signed-out users see Today.
-3. ~~Native push~~ (code done). Ship order: `supabase db push` (expo_push migration) → `cd workers/cron && npm run deploy` → build 8. EAS may ask to create an APNs push key on the first build with expo-notifications; run that build under `expect` and accept the defaults.
+3. ~~Native push~~ shipped 2026-11-06: migration applied, worker deployed, build 8 queued. Supabase Redirect URLs now include `terpseat://**` and `terpseat://auth-callback` (fixes Google sign-in landing on terpseat.com).
+   - **Open item:** Expo can only deliver to iPhones once an APNs push key is uploaded to EAS. Non-interactive builds skip that. Owner runs in their own Terminal (needs a TTY + Apple login): `cd apps/mobile && npx eas-cli credentials -p ios` → production → Push Notifications → set up a new key. No rebuild needed after.
+   - The Homebrew `supabase` binary is still killed (137); `npx -y supabase@2 db push --dry-run` / `echo Y | npx -y supabase@2 db push` works.
    - Then: **app size**. Build 6 shows ~45 MB. Suspects to measure first: expo-sqlite (only used for auth storage; could be replaced by expo-secure-store), expo-image's extra codecs, and unused fonts/assets.
 4. **Store listing:** 6.9" screenshots (1320×2868), description, keywords, support URL, privacy nutrition label (email, user ID, usage data), age rating (chat counts as user-generated content), review notes. Fix the app-name space.
 
