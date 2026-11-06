@@ -174,7 +174,7 @@ Done (web + shared):
 ### Apple and Expo accounts (all set up 2026-11-06)
 - **Apple Developer (Individual):** Team ID `8HMW5H7KF8`, account holder Apple ID `bwhite298@icloud.com`.
 - **App Store Connect app:** "TerpsEat : UMD Dining", id `6831707803`. "TerpsEat" was taken. Fix the stray space before the colon in App Information before review. The home-screen name stays TerpsEat.
-- **Krishiv Ohri** (`ohrikrishiv@gmail.com`) was invited as Admin; the invite expires Nov 9. Once he accepts, add him to the "Team (Expo)" TestFlight group.
+- **Krishiv Ohri** (`ohrikrishiv@gmail.com`) is an App Store Connect Admin and, since 2026-11-06, a tester in "Team (Expo)" (state INVITED until he redeems the TestFlight email).
 - **Expo account** `parzy99`. The `EXPO_PUBLIC_SUPABASE_*` vars are EAS env vars (production + development), because `.env.local` isn't uploaded.
 - **Keys** live in `~/.appstoreconnect/` (outside the repo, chmod 600):
   - `AuthKey_AN2LS26M5X.p8`: App Store Connect API key, Admin role. Issuer ID `c67348e5-fc7d-4d4d-85ab-a2fb99765704`.
