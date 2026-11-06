@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { localDate, type MenuRow, type PhotoCredit, type SwipeMap } from '@terpseat/shared';
 import { publicDb, SCHOOL, supabase, TIMEZONE } from './supabase';
+import { xpMayHaveChanged } from './xp-events';
 
 export const todayISO = () => localDate(new Date(), TIMEZONE);
 
@@ -55,6 +56,8 @@ export interface Profile {
   onboarded_at: string | null;
   chat_terms_at: string | null;
   is_admin: boolean;
+  notify_enabled: boolean;
+  notify_hour: number;
 }
 
 export function useProfile(userId: string | undefined) {
@@ -65,7 +68,7 @@ export function useProfile(userId: string | undefined) {
       unwrap(
         await supabase
           .from('profiles')
-          .select('user_id, display_name, diet_prefs, hidden_allergens, hidden_halls, onboarded_at, chat_terms_at, is_admin')
+          .select('user_id, display_name, diet_prefs, hidden_allergens, hidden_halls, onboarded_at, chat_terms_at, is_admin, notify_enabled, notify_hour')
           .eq('user_id', userId!)
           .single(),
       ) as Profile,
@@ -174,7 +177,11 @@ export function useSwipe(userId: string | undefined) {
       return patchSwipes(qc, userId, dishId, liked);
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['swipes', userId], ctx.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['stats', userId] }),
+    onSuccess: xpMayHaveChanged,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['stats', userId] });
+      qc.invalidateQueries({ queryKey: ['favorites', userId] });
+    },
   });
 }
 
@@ -188,6 +195,7 @@ export function useUnswipe(userId: string | undefined) {
       return patchSwipes(qc, userId, dishId, undefined);
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['swipes', userId], ctx.prev),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['favorites', userId] }),
   });
 }
 
@@ -218,6 +226,7 @@ export function useCheckIn(userId: string | undefined) {
   return useMutation({
     mutationFn: async ({ hallId, meal, dishIds }: { hallId: string; meal: string; dishIds: string[] }) =>
       unwrap(await supabase.rpc('check_in', { p_hall_id: hallId, p_meal: meal, p_dish_ids: dishIds })),
+    onSuccess: xpMayHaveChanged,
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['checkins', userId] });
       qc.invalidateQueries({ queryKey: ['stats', userId] });
@@ -279,12 +288,13 @@ export interface Stats {
   top_dishes: { name: string; times: number }[];
 }
 
+export const statsQuery = (userId: string | undefined) => ({
+  queryKey: ['stats', userId],
+  queryFn: async () => unwrap(await supabase.rpc('my_stats')) as Stats,
+});
+
 export function useStats(userId: string | undefined) {
-  return useQuery({
-    queryKey: ['stats', userId],
-    enabled: !!userId,
-    queryFn: async () => unwrap(await supabase.rpc('my_stats')) as Stats,
-  });
+  return useQuery({ ...statsQuery(userId), enabled: !!userId });
 }
 
 // ── Anonymous chat (same RPCs as the web app) ────────────────────────────────
@@ -389,5 +399,258 @@ export function useLikeChat() {
       return { prev };
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['chat'], ctx.prev),
+  });
+}
+
+// ── Settings: halls, favorites, search (same as the web app) ─────────────────
+
+export interface Hall {
+  id: string;
+  name: string;
+  short_name: string;
+}
+
+export function useHalls() {
+  return useQuery({
+    queryKey: ['halls'],
+    staleTime: Infinity,
+    queryFn: async () =>
+      unwrap(
+        await publicDb.from('halls').select('id, name, short_name, schools!inner(slug)').eq('schools.slug', SCHOOL).order('name'),
+      ) as unknown as Hall[],
+  });
+}
+
+export interface Favorite {
+  /** `dish_id`, or `food:<food_id>` for a search favorite (matches the swipes map). */
+  key: string;
+  name: string;
+}
+
+/** The user's favorites (liked dishes and search favorites), newest first. */
+export function useFavorites(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['favorites', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const [dishes, foods] = await Promise.all([
+        supabase.from('dish_swipes').select('dish_id, updated_at, dishes(name)').eq('liked', true).limit(500),
+        supabase.from('food_favorites').select('food_id, created_at, foods(name)').limit(500),
+      ]);
+      const d = unwrap(dishes) as unknown as { dish_id: string; updated_at: string; dishes: { name: string } }[];
+      const f = unwrap(foods) as unknown as { food_id: string; created_at: string; foods: { name: string } }[];
+      return [
+        ...d.map((r) => ({ key: r.dish_id, name: r.dishes.name, at: r.updated_at })),
+        ...f.map((r) => ({ key: `food:${r.food_id}`, name: r.foods.name, at: r.created_at })),
+      ]
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map(({ key, name }): Favorite => ({ key, name }));
+    },
+  });
+}
+
+/** Favorite (or un-favorite) a menu item that isn't one of the curated dishes. */
+export function useFoodFavorite(userId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ foodId, on }: { foodId: string; on: boolean }) =>
+      unwrap(
+        on
+          ? await supabase.from('food_favorites').upsert({ user_id: userId!, food_id: foodId }, { onConflict: 'user_id,food_id' })
+          : await supabase.from('food_favorites').delete().eq('user_id', userId!).eq('food_id', foodId),
+      ),
+    onMutate: async ({ foodId, on }) => {
+      await qc.cancelQueries({ queryKey: ['swipes', userId] });
+      return patchSwipes(qc, userId, `food:${foodId}`, on ? true : undefined);
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['swipes', userId], ctx.prev),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['favorites', userId] }),
+  });
+}
+
+export interface SearchResult {
+  dish_id: string | null;
+  food_id: string | null;
+  name: string;
+  category: string;
+  days_served: number;
+  liked: boolean;
+}
+
+export function useSearchFoods(query: string) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ['search-foods', q.toLowerCase()],
+    enabled: q.length >= 2,
+    staleTime: 5 * 60_000,
+    placeholderData: (prev) => prev,
+    queryFn: async () => unwrap(await supabase.rpc('search_foods', { p_school: SCHOOL, p_query: q })) as SearchResult[],
+  });
+}
+
+export interface PhotoCreditRow {
+  imageUrl: string;
+  dish: string;
+  credit: PhotoCredit | null;
+}
+
+/** Every photo the app shows, once each, with its attribution (CC BY/BY-SA require it). */
+export function usePhotoCredits() {
+  return useQuery({
+    queryKey: ['photo-credits'],
+    staleTime: 60 * 60_000,
+    queryFn: async () => {
+      const rows = unwrap(
+        await publicDb
+          .from('foods')
+          .select('name, image_url, image_credit, dishes(name), schools!inner(slug)')
+          .eq('schools.slug', SCHOOL)
+          .not('image_url', 'is', null)
+          .limit(1000),
+      ) as unknown as { name: string; image_url: string; image_credit: PhotoCredit | null; dishes: { name: string } | null }[];
+      const byUrl = new Map<string, PhotoCreditRow>();
+      for (const r of rows) {
+        if (!byUrl.has(r.image_url)) byUrl.set(r.image_url, { imageUrl: r.image_url, dish: r.dishes?.name ?? r.name, credit: r.image_credit });
+      }
+      return [...byUrl.values()].sort((a, b) => a.dish.localeCompare(b.dish));
+    },
+  });
+}
+
+// ── Admin (RPCs check is_admin server-side) ──────────────────────────────────
+
+export interface CurateItem {
+  food_id: string;
+  name: string;
+  category: string;
+  featured: boolean;
+  dish_id: string | null;
+  dish_name: string | null;
+  image_url: string | null;
+  days_served: number;
+  last_seen: string | null;
+  likes: number;
+}
+
+export function useCurateList(enabled: boolean) {
+  return useQuery({
+    queryKey: ['curate-list'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('admin_curate_list', { p_school: SCHOOL })) as CurateItem[],
+  });
+}
+
+const invalidateDishData = (qc: QueryClient) => {
+  qc.invalidateQueries({ queryKey: ['curate-list'] });
+  qc.invalidateQueries({ queryKey: ['curated'] });
+  qc.invalidateQueries({ queryKey: ['menu'] });
+  qc.invalidateQueries({ queryKey: ['swipe-deck'] });
+};
+
+export function useSetFeatured() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ foodIds, featured }: { foodIds: string[]; featured: boolean }) =>
+      unwrap(await supabase.rpc('set_food_featured', { p_food_ids: foodIds, p_value: featured })),
+    // Optimistic so tapping through hundreds of dishes feels instant.
+    onMutate: async ({ foodIds, featured }) => {
+      const prev = qc.getQueryData<CurateItem[]>(['curate-list']);
+      const ids = new Set(foodIds);
+      qc.setQueryData(['curate-list'], prev?.map((f) => (ids.has(f.food_id) ? { ...f, featured } : f)));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['curate-list'], ctx.prev),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['curated'] });
+      qc.invalidateQueries({ queryKey: ['menu'] });
+      qc.invalidateQueries({ queryKey: ['swipe-deck'] });
+    },
+  });
+}
+
+/** Move a menu item into an existing dish, or into a brand-new dish by name. */
+export function useSetFoodDish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ foodId, dishId, newName }: { foodId: string; dishId?: string; newName?: string }) =>
+      unwrap(
+        await supabase.rpc('set_food_dish', { p_food_id: foodId, p_dish_id: dishId ?? null, p_new_name: newName ?? null }),
+      ),
+    onSettled: () => invalidateDishData(qc),
+  });
+}
+
+export function useRenameDish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ dishId, name }: { dishId: string; name: string }) =>
+      unwrap(await supabase.rpc('rename_dish', { p_dish_id: dishId, p_name: name })),
+    onSettled: () => invalidateDishData(qc),
+  });
+}
+
+export interface ReviewItem {
+  food_id: string;
+  name: string;
+  category_auto: string | null;
+  first_seen: string | null;
+  times_served: number;
+  stations: string[];
+}
+
+export function useReviewQueue(enabled: boolean) {
+  return useQuery({
+    queryKey: ['review-queue'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('admin_review_queue', { p_school: SCHOOL })) as ReviewItem[],
+  });
+}
+
+export function useSetCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ foodId, category }: { foodId: string; category: string }) =>
+      unwrap(await supabase.rpc('set_food_category', { p_food_id: foodId, p_category: category })),
+    onMutate: async ({ foodId }) => {
+      const prev = qc.getQueryData<ReviewItem[]>(['review-queue']);
+      qc.setQueryData(['review-queue'], prev?.filter((r) => r.food_id !== foodId));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['review-queue'], ctx.prev),
+  });
+}
+
+export interface ReportedPost {
+  id: number;
+  body: string;
+  reports: number;
+  hidden: boolean;
+  created_at: string;
+  last_report_at: string;
+}
+
+/** Admin: posts with reports, newest report first. */
+export function useReportedChat(enabled: boolean) {
+  return useQuery({
+    queryKey: ['reported-chat'],
+    enabled,
+    queryFn: async () => unwrap(await supabase.rpc('reported_chat')) as ReportedPost[],
+  });
+}
+
+/** Admin: keep a reported post up, remove it, or remove it and ban the author. */
+export function useResolveReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: 'keep' | 'remove' | 'ban' }) =>
+      unwrap(
+        action === 'keep'
+          ? await supabase.rpc('dismiss_chat_reports', { p_id: id })
+          : await supabase.rpc('remove_chat', { p_id: id, p_ban: action === 'ban' }),
+      ),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['reported-chat'] });
+      qc.invalidateQueries({ queryKey: ['chat'] });
+    },
   });
 }

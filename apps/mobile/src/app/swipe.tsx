@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-screens/experimental';
 import { dishesToday, mealsLabel, orderDeck } from '@terpseat/shared';
+import { SearchSheet } from '../components/SearchSheet';
 import { SignInCard } from '../components/SignInCard';
 import { SwipeDeck } from '../components/SwipeDeck';
 import { SwipeSkeleton } from '../components/Skeleton';
@@ -72,6 +73,7 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
   const unswipe = useUnswipe(userId);
   const updateProfile = useUpdateProfile(userId);
   const menu = useMenu(todayISO());
+  const [searching, setSearching] = useState(false);
 
   // Where each dish is served today, skipping halls the user hid.
   const today = useMemo(() => {
@@ -152,8 +154,20 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
 
   return (
     <View style={styles.body}>
-      <Text style={styles.h1}>{onboarding ? "What's good?" : 'Swipe'}</Text>
-      <Text style={styles.subtitle}>{ready ? subtitle : ' '}</Text>
+      <View style={styles.header}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.h1}>{onboarding ? "What's good?" : 'Swipe'}</Text>
+          <Text style={styles.subtitle}>{ready ? subtitle : ' '}</Text>
+        </View>
+        <Pressable
+          onPress={() => setSearching(true)}
+          accessibilityLabel="Search the full menu"
+          style={({ pressed }) => [styles.search, pressed && { transform: [{ scale: 0.95 }] }]}
+        >
+          <Text style={styles.searchText}>⌕  Search</Text>
+        </Pressable>
+      </View>
+      <SearchSheet userId={userId} visible={searching} onClose={() => setSearching(false)} />
       <View style={styles.progressTrack}>
         {ready && total > 0 && (
           <View style={[styles.progressFill, { width: `${((total - unrated) / total) * 100}%` }]} />
@@ -185,6 +199,18 @@ function SignedInSwipe({ userId, profile }: { userId: string; profile: Profile }
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
   body: { flex: 1, paddingHorizontal: 16, paddingBottom: 8 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  search: {
+    marginTop: 14,
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 19,
+    backgroundColor: colors.card,
+    borderColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  searchText: { color: colors.text, fontSize: 14, fontWeight: '500' },
   h1: { color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.5, marginTop: 8 },
   subtitle: { color: colors.mute, fontSize: 14, marginTop: 2 },
   progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.card, overflow: 'hidden', marginTop: 12, marginBottom: 16 },

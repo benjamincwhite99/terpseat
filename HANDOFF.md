@@ -82,8 +82,10 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
   - `lib/haptics.ts`: `haptic('tick'|'swipe'|'success'|'levelUp')`. It uses the Vibration API on Android and a hidden native `<input switch>` on iOS 18+. iOS may ignore it outside a tap.
 - `apps/mobile/`: Expo SDK 58 + Expo Router (`src/app/`), native tabs.
   - **Sign-in gate:** `_layout.tsx` shows only `components/SignInScreen.tsx` until there's a session (owner's call, 2026-11-06: no browsing signed out). Every tab can assume a user.
-  - **Ported (all native, no webviews):** Today (hero, trending, halls, crowd ratings, ♥ favorites, diet filters, hidden halls, **"I ate here" check-ins + 👍/👎**), Swipe (`components/SwipeDeck.tsx`: PanResponder + Animated, looping deck, undo, haptics), Stats, Social (rules gate, composer, feed, ⋯ action sheet with Report / Block / Delete / admin remove+ban), Settings (account, Unblock chat authors, sign out, Delete account, legal links).
-  - Not yet on iOS: full-menu search, hidden halls / diet / notification settings, XP toast, Admin.
+  - **Ported (all native, no webviews):** Today (hero, trending, halls, crowd ratings, ♥ favorites, diet filters, hidden halls, **"I ate here" check-ins + 👍/👎**), Swipe (`components/SwipeDeck.tsx`: PanResponder + Animated, looping deck, undo, haptics), Stats, Social (rules gate, composer, feed, ⋯ action sheet with Report / Block / Delete / admin remove+ban), Settings (`settings/` is a Stack: profile card, Diet / Allergies / Dining halls, morning heads-up + hour, favorites + full-menu search, Admin, account, About + Photo credits), full-menu `SearchSheet` (also on Swipe), `XpToast`, one-time digest nudge on Today.
+  - Admin on iOS: Reports, Curate (star, regroup, rename), New foods. **Photos stays web-only** (needs `npm run photos` + redeploy).
+  - UI kit for settings: `components/ui.tsx` (`Group`, `Row`, `Disclosure`, `SwitchRow`, `IconTile`, `Note`).
+  - **Native push:** `lib/push.ts` (expo-notifications) saves the Expo token via `save_expo_push_token` (migration `20261111000000_expo_push.sql`) into `push_subscriptions` (endpoint = token). `digest_jobs` is unchanged; the worker sends `ExponentPushToken[...]` endpoints through `exp.host` and deletes `DeviceNotRegistered` tokens.
   - `lib/session.ts`: `useSession`, `signInWithApple`, `signInWithGoogle`, `deleteMyAccount` (revokes Apple first), `SignInCancelled`.
   - `lib/data.ts`: `useMenu`, `useCurated`, `useDishRatings`, `useProfile`, `useSwipes`.
   - `components/SignInCard.tsx`: Apple + Google buttons.
@@ -209,10 +211,11 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 
 ### Still needed before App Store submission
 1. **Owner: test build 6 on the phone.** Continue with Apple, Continue with Google, favorites on Today, sign out, and Delete account (use a throwaway account). If Google lands on terpseat.com instead of returning to the app, the redirect URL isn't allowed.
-2. ~~Port Swipe, Stats, Social~~ (done, build 7). Left: Settings extras (hidden halls, diet, notify hour), full-menu search, XP toast.
+2. ~~Port everything~~ (done: Swipe/Stats/Social in build 7, the rest in build 8 except Admin Photos).
    - **Google sign-in landed on terpseat.com inside the sheet on build 6.** That means Supabase rejected `terpseat://auth-callback` and fell back to the Site URL. Check Supabase → Authentication → URL Configuration → Redirect URLs has `terpseat://**` (add `terpseat://auth-callback` too). Apple sign-in is native and unaffected.
    - The forced sign-in gate is a mild guideline 5.1.1(v) risk (Today's menus aren't account-based). If review objects, let signed-out users see Today.
-3. **Native push** for the digest: `expo-notifications`, store the Expo push token, and have the worker send through Expo's push API. The capability is already on.
+3. ~~Native push~~ (code done). Ship order: `supabase db push` (expo_push migration) → `cd workers/cron && npm run deploy` → build 8. EAS may ask to create an APNs push key on the first build with expo-notifications; run that build under `expect` and accept the defaults.
+   - Then: **app size**. Build 6 shows ~45 MB. Suspects to measure first: expo-sqlite (only used for auth storage; could be replaced by expo-secure-store), expo-image's extra codecs, and unused fonts/assets.
 4. **Store listing:** 6.9" screenshots (1320×2868), description, keywords, support URL, privacy nutrition label (email, user ID, usage data), age rating (chat counts as user-generated content), review notes. Fix the app-name space.
 
 **Risk flagged to the owner:** "Terps"/"Terrapins" and the terrapin look are UMD trademarks. Contact UMD trademark licensing or Dining Services before submitting.

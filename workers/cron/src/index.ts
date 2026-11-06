@@ -129,8 +129,39 @@ async function runDigest(env: Env, date: string, hour: number, userId?: string):
   return jobs.length;
 }
 
+const isExpoToken = (endpoint: string) => /^Expo(nent)?PushToken\[/.test(endpoint);
+
+const forget = (env: Env, endpoint: string) =>
+  supabase(env, `push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: 'DELETE' });
+
+/** iOS app: send through Expo's push service. Returns false when the token is dead (and deletes it). */
+async function sendExpoPush(env: Env, job: PushJob): Promise<boolean> {
+  const res = await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      to: job.endpoint,
+      title: job.message.title,
+      body: job.message.body,
+      data: { url: job.message.url },
+      sound: 'default',
+      // About four hours: a digest that arrives after lunch is pointless.
+      ttl: 4 * 60 * 60,
+    }),
+  });
+  if (!res.ok) throw new Error(`expo push ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const { data } = (await res.json()) as { data?: { status: string; message?: string; details?: { error?: string } } };
+  if (data?.status === 'ok') return true;
+  if (data?.details?.error === 'DeviceNotRegistered') {
+    await forget(env, job.endpoint);
+    return false;
+  }
+  throw new Error(`expo push: ${data?.details?.error ?? data?.message ?? 'unknown error'}`);
+}
+
 /** Returns false when the subscription is gone (404/410) and was deleted. */
 async function sendPush(env: Env, job: PushJob): Promise<boolean> {
+  if (isExpoToken(job.endpoint)) return sendExpoPush(env, job);
   const payload = await buildPushPayload(
     // About four hours: a digest that arrives after lunch is pointless.
     { data: JSON.stringify(job.message), options: { ttl: 4 * 60 * 60, urgency: 'normal', topic: 'digest' } },
@@ -139,7 +170,7 @@ async function sendPush(env: Env, job: PushJob): Promise<boolean> {
   );
   const res = await fetch(job.endpoint, payload);
   if (res.status === 404 || res.status === 410) {
-    await supabase(env, `push_subscriptions?endpoint=eq.${encodeURIComponent(job.endpoint)}`, { method: 'DELETE' });
+    await forget(env, job.endpoint);
     return false;
   }
   if (!res.ok) throw new Error(`push service ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -243,7 +274,7 @@ export default {
 
 async function handlePush(batch: MessageBatch<PushJob>, env: Env): Promise<void> {
   for (const msg of batch.messages) {
-    const host = new URL(msg.body.endpoint).host;
+    const host = isExpoToken(msg.body.endpoint) ? 'expo' : new URL(msg.body.endpoint).host;
     try {
       const alive = await sendPush(env, msg.body);
       console.log(`push ${host}: ${alive ? 'sent' : 'gone, deleted'}`);

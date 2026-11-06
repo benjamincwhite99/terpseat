@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { creditLine } from '@terpseat/shared';
 import type { DeckFood } from '../lib/data';
 import { DishImage } from './DishImage';
+import { CATEGORY_LABEL } from '../lib/format';
 import { colors, radius } from '../lib/theme';
 
 const THRESHOLD = 110;
@@ -13,14 +14,6 @@ const VELOCITY = 0.6;
 const OFFSCREEN = 600;
 const FILL = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
 
-const CATEGORY_LABEL: Record<string, string> = {
-  entree: 'Entrée',
-  side: 'Side',
-  plain_side: 'Plain side',
-  dessert: 'Dessert',
-  drink: 'Drink',
-  topping: 'Topping',
-};
 
 /**
  * Two stacked cards: drag the top one (or tap the buttons) to like or pass.

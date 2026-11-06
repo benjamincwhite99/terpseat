@@ -38,6 +38,7 @@ import {
   type DishRating,
 } from '../lib/data';
 import { useSession } from '../lib/session';
+import { router } from 'expo-router';
 import { colors, radius } from '../lib/theme';
 
 // Signed out: no swipes, no filters, every hall.
@@ -111,6 +112,7 @@ export default function TodayScreen() {
 
         {meal && (
           <>
+            {userId && profile && !profile.notify_enabled && <DigestNudge />}
             <Hero meal={meal} rows={mealRows} best={halls[0]?.hallId} favorites={userId ? halls[0]?.favorites : undefined} />
             <Trending dishes={dishes} />
             {hallOrder.map((hallId) => {
@@ -138,6 +140,39 @@ export default function TodayScreen() {
         )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+const NUDGE_KEY = 'terpseat-digest-nudge-dismissed';
+
+/** One-time card pointing to the morning heads-up switch in Settings. */
+function DigestNudge() {
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(NUDGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (dismissed) return null;
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      localStorage.setItem(NUDGE_KEY, '1');
+    } catch {
+      /* the card just comes back next launch */
+    }
+  };
+  return (
+    <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 20 }]}>
+      <Text style={{ fontSize: 22 }}>🔔</Text>
+      <Pressable onPress={() => router.navigate('/settings')} style={{ flex: 1 }}>
+        <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>Get a heads-up when your favorites are served</Text>
+      </Pressable>
+      <Pressable onPress={dismiss} hitSlop={10} accessibilityLabel="Dismiss">
+        <Text style={styles.mute}>✕</Text>
+      </Pressable>
+    </View>
   );
 }
 

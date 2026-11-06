@@ -5,10 +5,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { levelProgress, MEAL_ORDER, XP } from '@terpseat/shared';
 import { Bone, Shimmer } from '../components/Skeleton';
 import { useStats } from '../lib/data';
+import { cap } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, radius } from '../lib/theme';
-
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function StatsScreen() {
   const userId = useSession().session?.user.id;
