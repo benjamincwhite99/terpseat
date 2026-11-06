@@ -1,0 +1,27 @@
+{
+  "cli": {
+    "version": ">= 27.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development"
+    },
+    "production": {
+      "autoIncrement": true,
+      "environment": "production"
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6831707803",
+        "ascApiKeyPath": "/Users/benjaminwhite/.appstoreconnect/AuthKey_AN2LS26M5X.p8",
+        "ascApiKeyIssuerId": "c67348e5-fc7d-4d4d-85ab-a2fb99765704",
+        "ascApiKeyId": "AN2LS26M5X"
+      }
+    }
+  }
+}

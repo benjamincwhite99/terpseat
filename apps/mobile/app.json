@@ -2,6 +2,7 @@
   "expo": {
     "name": "TerpsEat",
     "slug": "terpseat",
+    "owner": "parzy99",
     "scheme": "terpseat",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,6 +11,7 @@
     "backgroundColor": "#0f0f10",
     "ios": {
       "bundleIdentifier": "com.terpseat.app",
+      "appleTeamId": "8HMW5H7KF8",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -30,6 +32,16 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "64ec6b68-a471-468b-a535-3662c4c6b4e7"
+      }
     }
   }
 }
