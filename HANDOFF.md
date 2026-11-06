@@ -1,8 +1,8 @@
 # TerpsEat — Session Handoff
 
-_Last updated: 2026-11-06 · everything is committed on `main` (deployed: DB, web, cron worker incl. `api.terpseat.com`; iOS build 6 on TestFlight)_
+_Last updated: 2026-11-06 (evening) · everything is committed on `main` (deployed: DB incl. `expo_push` migration, web, cron worker incl. Expo push + `api.terpseat.com`; iOS **build 8** on TestFlight)_
 
-**Status:** 8 users on the PWA. The iOS app is on **TestFlight** (build 6). **Goal: App Store ASAP** (the original target was ~Nov 8).
+**Status:** 8 users on the PWA. The iOS app is on **TestFlight** (build 8: every web feature native except Admin Photos, sign-in gate, native push). **Goal: App Store ASAP** (the original target was ~Nov 8). **Owner direction (2026-11-06):** the iOS app is the product now; no webview wrappers, sign-in required before anything shows.
 
 Start a new session with: **"Read HANDOFF.md and README.md, then let's continue with <task>."**
 
@@ -152,6 +152,7 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
    - Expo login: `eas login --device --non-interactive`, then `--resume <id> --match <number>`.
    - Credential prompts: run the build under `expect`.
    - The Supabase CLI (`/opt/homebrew/bin/supabase`) was being killed (exit 137) in this environment on 2026-11-06, so auth settings were changed in the dashboard.
+  - **Use `npx -y supabase@2` instead** (it works): `npx -y supabase@2 db push --dry-run`, then `echo Y | npx -y supabase@2 db push`. Auth settings are easiest to change in the dashboard (Claude in Chrome works when connected).
 16. **The cron worker needs `workers_dev = true`.** Without it, the `api.terpseat.com` route turns off the workers.dev URL that the README's manual `/run` calls use.
 
 ## Verify after changes
@@ -195,14 +196,16 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 - **The ASC builds list doesn't show a build until Apple finishes processing it**, about 10-20 min after upload. Don't re-submit; Apple rejects a duplicate build number.
 
 ### TestFlight status
-- **Internal group "Team (Expo)"** gets every build automatically. bwhite298@icloud.com is a tester. Build 6 is live there.
-- **External group "Public beta"**, public link **https://testflight.apple.com/join/ZB9rZkV6**. Build 6 was submitted for **Beta App Review** on 2026-11-06 (status WAITING_FOR_REVIEW). The link works for anyone once it's approved.
+- **Internal group "Team (Expo)"** (id `36eae9d2-cfc5-4115-9a43-7de5a050c580`) gets every build automatically. Testers: bwhite298@icloud.com and ohrikrishiv@gmail.com (both installed). Builds 6, 7, 8 are VALID; 8 is current.
+- Krish first opened the App Store Connect *team* email, which always opens the ASC website. The TestFlight invite is a separate email that only comes after adding someone to a beta group. Nobody needs the Apple Developer app or program to test.
+- **External group "Public beta"** (id `6aa9cf69-03da-4ef7-8968-e3fa1b636c48`), public link **https://testflight.apple.com/join/ZB9rZkV6**. Only **build 6** (old: Today only) was submitted for **Beta App Review** (WAITING_FOR_REVIEW). **To do:** add build 8 to this group and submit it for Beta App Review, with updated "What to Test".
+- ASC API helper: a ~20-line Node script signs an ES256 JWT with `~/.appstoreconnect/AuthKey_AN2LS26M5X.p8` (kid `AN2LS26M5X`, issuer above, aud `appstoreconnect-v1`, `dsaEncoding: 'ieee-p1363'`) and calls `api.appstoreconnect.apple.com`. Recreate it in the scratchpad. Auto mode blocks tester/permission grants unless the owner says so explicitly.
 - Beta info: review contact Benjamin White, bwhite298@icloud.com, +1 203-832-3411; feedback email bwhite298@icloud.com; no demo account (the reviewer can use Sign in with Apple); "What to Test" is set for build 6.
 
 ### Sign-in (built 2026-11-06, in build 6)
 - **Apple:** native `expo-apple-authentication` → `supabase.auth.signInWithIdToken`. The Supabase Apple provider is on with Client ID `com.terpseat.app` and no secret (verified via `/auth/v1/settings`).
 - **Google:** Supabase hosted OAuth in an `expo-web-browser` auth session with PKCE, redirecting to `terpseat://auth-callback`. It reuses the web Google client, so there's no iOS client ID.
-  - The owner added `terpseat://**` to Supabase Redirect URLs. That can't be verified server-side, so a real sign-in on the phone is the test.
+  - Supabase Redirect URLs (verified in the dashboard 2026-11-06): `terpseat://**`, `terpseat://auth-callback`, the two terpseat.com wildcards, localhost. Before that, `terpseat://` was missing, which is why Google landed on terpseat.com in build 6.
 - `supabase/config.toml` mirrors both changes (Apple provider + redirect URL).
 - **Delete account for Apple users:** the app asks Apple for a fresh authorization code and POSTs it with the user's access token to `https://api.terpseat.com/apple/revoke`.
   - The handler is `workers/cron/src/apple.ts`. It checks the Supabase user, exchanges the code with a client-secret JWT, checks the Apple `sub` matches, and revokes the token.
@@ -210,21 +213,22 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
   - Tested only with mocked Apple/Supabase responses.
 
 ### Still needed before App Store submission
-1. **Owner: test build 6 on the phone.** Continue with Apple, Continue with Google, favorites on Today, sign out, and Delete account (use a throwaway account). If Google lands on terpseat.com instead of returning to the app, the redirect URL isn't allowed.
-2. ~~Port everything~~ (done: Swipe/Stats/Social in build 7, the rest in build 8 except Admin Photos).
-   - **Google sign-in landed on terpseat.com inside the sheet on build 6.** That means Supabase rejected `terpseat://auth-callback` and fell back to the Site URL. Check Supabase → Authentication → URL Configuration → Redirect URLs has `terpseat://**` (add `terpseat://auth-callback` too). Apple sign-in is native and unaffected.
-   - The forced sign-in gate is a mild guideline 5.1.1(v) risk (Today's menus aren't account-based). If review objects, let signed-out users see Today.
-3. ~~Native push~~ shipped 2026-11-06: migration applied, worker deployed, build 8 queued. Supabase Redirect URLs now include `terpseat://**` and `terpseat://auth-callback` (fixes Google sign-in landing on terpseat.com).
-   - APNs push key uploaded to EAS by the owner on 2026-11-06 (`eas credentials`), so Expo can deliver to iPhones. Test: turn on the heads-up in the app, then `POST /run?job=digest&user=<uuid>&force=1` (needs a liked dish on today's menu).
-   - The Homebrew `supabase` binary is still killed (137); `npx -y supabase@2 db push --dry-run` / `echo Y | npx -y supabase@2 db push` works.
-   - Then: **app size**. Build 6 shows ~45 MB. Suspects to measure first: expo-sqlite (only used for auth storage; could be replaced by expo-secure-store), expo-image's extra codecs, and unused fonts/assets.
+1. **Owner: test build 8 on the phone** (in progress when the session ended):
+   - Continue with Google should now return to the app (redirect fix is server-side, live).
+   - Settings → Morning heads-up → Allow, like a dish on today's menu, then send a test: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" "https://terpseat-cron.benjamincwhite99.workers.dev/run?job=digest&user=5f715315-3e80-4479-9f7d-57d51cc16bd4&force=1"`, and check `push_subscriptions` has an `ExponentPushToken[...]` row. Not yet verified end to end.
+   - Walk every tab: Swipe (drag, undo, search), Today check-in + 👍/👎, Stats, Social (rules, post, ⋯ report/block/delete), Settings (diet/allergies/halls, favorites, Admin → Reports/Curate/New foods, Photo credits), XP popup.
+   - Check the Swipe buttons sit above the tab bar (uses `react-native-screens/experimental` SafeAreaView; not confirmed on a device).
+2. **App size:** build 6 showed ~45 MB (owner thinks it's too big; build 8 adds expo-notifications). Measure the build 8 IPA first. Suspects: expo-sqlite (only used for Supabase auth storage → could switch to expo-secure-store), expo-image codecs, unused assets. React Native + Hermes alone is roughly 20 MB.
+3. **Public beta:** add build 8 to "Public beta" and submit it for Beta App Review.
 4. **Store listing:** 6.9" screenshots (1320×2868), description, keywords, support URL, privacy nutrition label (email, user ID, usage data), age rating (chat counts as user-generated content), review notes. Fix the app-name space.
+   - The forced sign-in gate is a mild guideline 5.1.1(v) risk (Today's menus aren't account-based). If review objects, let signed-out users see Today.
+   - Mention in review notes: Sign in with Apple works for the reviewer, chat has report/block + 24h moderation.
 
 **Risk flagged to the owner:** "Terps"/"Terrapins" and the terrapin look are UMD trademarks. Contact UMD trademark licensing or Dining Services before submitting.
 
 ## Next up (owner's options, roughly in priority order)
 
-0. **App Store push:** test build 6 → port Swipe → native push → store listing. See "Still needed before App Store submission" above.
+0. **App Store push:** test build 8 → app size → public beta → store listing. See "Still needed before App Store submission" above.
 1. **Photo uploads in Admin.** Upload straight to Supabase Storage from a phone: no `npm run photos`, no redeploy. This fits the team photo shoot.
 2. **"Coming up" list.** When your favorites are served next. The scraper already stores 7 days.
 3. **Scraper alert webhook:** `ALERT_WEBHOOK_URL` isn't set yet; a Discord webhook would work.
