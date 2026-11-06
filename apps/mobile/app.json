@@ -15,12 +15,14 @@
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "plugins": [
       "expo-router",
       "expo-image",
       "expo-sqlite",
+      "expo-apple-authentication",
       [
         "expo-splash-screen",
         {
@@ -28,7 +30,8 @@
           "imageWidth": 200,
           "backgroundColor": "#E21833"
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

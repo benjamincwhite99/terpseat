@@ -20,6 +20,9 @@
  * Manual (Authorization: Bearer <CRON_SECRET>):
  *   POST /run?job=scrape&days=0
  *   POST /run?job=digest&user=<uuid>[&force=1]   one user's digest now
+ *
+ * App (Authorization: Bearer <Supabase access token>):
+ *   POST /apple/revoke {code}   revoke Sign in with Apple on account deletion (apple.ts)
  */
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import {
@@ -34,6 +37,7 @@ import {
   type DigestMessage,
   type MenuSourceAdapter,
 } from '@terpseat/shared';
+import { handleAppleRevoke, type AppleEnv } from './apple';
 
 export interface ScrapeJob {
   school: string;
@@ -50,7 +54,7 @@ export interface PushJob {
   message: DigestMessage;
 }
 
-export interface Env {
+export interface Env extends AppleEnv {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   CRON_SECRET: string;
@@ -205,6 +209,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/health') return new Response('ok');
+    if (url.pathname === '/apple/revoke' && request.method === 'POST') return handleAppleRevoke(request, env);
 
     if (url.pathname === '/run' && request.method === 'POST') {
       const auth = request.headers.get('Authorization') ?? '';

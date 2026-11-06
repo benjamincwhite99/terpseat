@@ -160,7 +160,7 @@ site_url = "https://terpseat.com"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://terpseat.com/**", "https://www.terpseat.com/**", "http://localhost:5173/**", "http://127.0.0.1:5173/**"]
+additional_redirect_urls = ["terpseat://**", "https://terpseat.com/**", "https://www.terpseat.com/**", "http://localhost:5173/**", "http://127.0.0.1:5173/**"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -330,8 +330,9 @@ skip_nonce_check = false
 email_optional = false
 
 [auth.external.apple]
-enabled = false
-client_id = ""
+enabled = true
+# Native iOS sign-in only (signInWithIdToken), so the client ID is the bundle ID and no secret is needed.
+client_id = "com.terpseat.app"
 # DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
 secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
 # Overrides the default auth callback URL derived from auth.external_url.

@@ -9,7 +9,8 @@ if (!url || !anonKey) {
 }
 
 export const supabase = createClient(url, anonKey, {
-  auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  // PKCE so Google sign-in comes back as a ?code= we exchange in lib/session.ts.
+  auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false, flowType: 'pkce' },
 });
 
 /** Signed-out client for public reads, so menus never wait on a token refresh (same as the web app). */

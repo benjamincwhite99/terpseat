@@ -4,6 +4,11 @@ compatibility_date = "2026-10-01"
 
 # UTC, hourly 09–17 = 05:00–12:00 America/New_York in both DST seasons.
 # The handler checks the local hour: scrape at 05 and 10, digest every hour.
+# api.terpseat.com serves the app-facing routes (POST /apple/revoke).
+routes = [{ pattern = "api.terpseat.com", custom_domain = true }]
+# Keep the workers.dev URL for the manual /run calls in the README.
+workers_dev = true
+
 [triggers]
 crons = ["0 9-17 * * *"]
 
@@ -39,5 +44,6 @@ enabled = true
 
 # Secrets (set with `npx wrangler secret put <NAME>`, or .dev.vars locally):
 #   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, ALERT_WEBHOOK_URL (optional),
-#   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (generate with `npm run vapid`)
+#   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (generate with `npm run vapid`),
+#   APPLE_TEAM_ID, APPLE_SIWA_KEY_ID, APPLE_SIWA_PRIVATE_KEY (Sign in with Apple key, for /apple/revoke)
 # One-time: npx wrangler queues create terpseat-scrape && npx wrangler queues create terpseat-push

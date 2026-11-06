@@ -1,8 +1,8 @@
 # TerpsEat — Session Handoff
 
-_Last updated: 2026-11-05 · last commit `c7d21bf` on `main` (deployed: DB, cron worker, web)_
+_Last updated: 2026-11-06 · everything is committed on `main` (deployed: DB, web, cron worker incl. `api.terpseat.com`; iOS build 6 on TestFlight)_
 
-**Status:** 8 users on day one (PWA only). **Goal: on the App Store by the end of this week (~Nov 8).**
+**Status:** 8 users on the PWA. The iOS app is on **TestFlight** (build 6). **Goal: App Store ASAP** (the original target was ~Nov 8).
 
 Start a new session with: **"Read HANDOFF.md and README.md, then let's continue with <task>."**
 
@@ -39,7 +39,8 @@ The owner is also the admin: they curate which dishes appear and moderate the ch
 | Database/Auth | Supabase project **terpseat**, ref `ulwezettcnslsdcdfmjb` (us-east-1) | linked via `supabase link`; migrations in `supabase/migrations/`; all 12 applied |
 | Scraper + digest | Cloudflare Worker `terpseat-cron` + Queues `terpseat-scrape`, `terpseat-push` | cron `0 9-17 * * *` UTC = 5am–12pm ET hourly; scrape at 5am/10am, digest every hour for users with that `notify_hour`. Deploy: `cd workers/cron && npm run deploy`. **Redeploy it whenever `packages/shared` digest/rank code changes.** |
 | Web app | Cloudflare Worker **`terpseat`** (static assets, SPA fallback), custom domains terpseat.com + www | deploy: `cd apps/web && npm run deploy` (builds, then `wrangler deploy`) |
-| iOS app | `apps/mobile` (Expo SDK 58), bundle id `com.terpseat.app` | not built yet, see Next up |
+| iOS app | `apps/mobile` (Expo SDK 58), bundle id `com.terpseat.app`, App Store Connect app id `6831707803`, EAS project `@parzy99/terpseat` | EAS cloud builds → TestFlight; see App Store prep status |
+| App API | cron worker at `api.terpseat.com` (also `terpseat-cron.benjamincwhite99.workers.dev`) | `POST /apple/revoke` |
 | Google OAuth | Google Cloud project `terpseat`, client "TerpsEat Web (Supabase)" | **Published (in production)**; branding has privacy/terms URLs; no logo on purpose (a logo forces Google verification) |
 | DNS | terpseat.com zone on the owner's Cloudflare account | |
 | Admin user | benjamincwhite99@gmail.com, user_id `5f715315-3e80-4479-9f7d-57d51cc16bd4`, `profiles.is_admin = true` | |
@@ -80,7 +81,11 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
   - Style conventions: h1 `text-[34px] font-bold tracking-tight`; cards `bg-card ring-1 ring-white/[0.06]` (no `border border-line`).
   - `lib/haptics.ts`: `haptic('tick'|'swipe'|'success'|'levelUp')`. It uses the Vibration API on Android and a hidden native `<input switch>` on iOS 18+. iOS may ignore it outside a tap.
 - `apps/mobile/`: Expo SDK 58 + Expo Router (`src/app/`), native tabs.
-  - **Only Today is ported:** hero, trending, halls, crowd ratings and skeletons. Swipe, Social, Stats and Settings are `ComingSoon` placeholders until sign-in exists.
+  - **Ported:** Today (hero, trending, halls, crowd ratings, skeletons; personalized when signed in, with ♥ favorites, diet filters and hidden halls) and Settings (sign in, account, sign out, Delete account, legal links).
+  - Swipe, Social and Stats are still `ComingSoon` placeholders.
+  - `lib/session.ts`: `useSession`, `signInWithApple`, `signInWithGoogle`, `deleteMyAccount` (revokes Apple first), `SignInCancelled`.
+  - `lib/data.ts`: `useMenu`, `useCurated`, `useDishRatings`, `useProfile`, `useSwipes`.
+  - `components/SignInCard.tsx`: Apple + Google buttons.
   - It reuses `packages/shared`, and reads the photo manifest from `apps/web/src/photo-manifest.json`, loading the files from terpseat.com/photos.
   - `npm run icons -w @terpseat/web` also renders `apps/mobile/assets/icon.png` and `splash-icon.png`.
 - `scripts/`:
@@ -140,6 +145,11 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
 12. **The repo isn't Prettier-formatted** (120-column lines, single quotes, hand formatted). Don't run Prettier over whole files.
 13. **The owner's `!` shell commands must be their own message.** A second `!` line in the same input doesn't run.
 14. **Playwright screenshots:** the bundled Chromium isn't installed, so launch with `channel: 'chrome'`. Restart `vite preview` after every rebuild, or it serves a stale asset list and the page goes blank.
+15. **The `!` prompt has no TTY.** Interactive CLIs (`eas login`, credential prompts) fail there.
+   - Expo login: `eas login --device --non-interactive`, then `--resume <id> --match <number>`.
+   - Credential prompts: run the build under `expect`.
+   - The Supabase CLI (`/opt/homebrew/bin/supabase`) was being killed (exit 137) in this environment on 2026-11-06, so auth settings were changed in the dashboard.
+16. **The cron worker needs `workers_dev = true`.** Without it, the `api.terpseat.com` route turns off the workers.dev URL that the README's manual `/run` calls use.
 
 ## Verify after changes
 
@@ -149,37 +159,64 @@ cd apps/web && npm run build           # then npm run deploy (needs owner OK)
 cd apps/mobile && npx tsc --noEmit && npx expo export --platform ios   # JS bundles without Xcode
 npm run dishes -- --dry-run            # grouping file vs live DB
 ```
-Smoke check: `curl -s -o /dev/null -w '%{http_code}' https://www.terpseat.com/`, and call `menu_for_day` / `dish_ratings_for_day` with the anon key.
+Smoke check: `curl -s -o /dev/null -w '%{http_code}' https://www.terpseat.com/`, and call `menu_for_day` / `dish_ratings_for_day` with the anon key. The worker API answers `curl https://api.terpseat.com/health` with `ok`.
 
 ## App Store prep status
 
-Done:
+Done (web + shared):
 - Chat rules gate, Report + Block on every post, and Unblock all.
 - Admin Reports tab. The Terms promise reports are reviewed **within 24 hours**, so the owner has to keep up with it.
-- In-app Delete account.
-- Updated Privacy and Terms pages.
-- App icon and splash.
+- In-app Delete account, updated Privacy and Terms pages, app icon and splash.
 
-Still needed:
-1. **Xcode 26.4+.** The Mac has 26.2, and SDK 58 won't build on it (`expo-modules-jsi` "sending 'slot' risks causing data races", expo/expo#52754). The owner parked iOS work rather than update now.
-   - Alternative: cloud builds with `npx eas-cli build` (Xcode 26.6); needs an Expo account login.
-   - Once updated: `cd apps/mobile && npx expo run:ios --device "iPhone 17 Pro"`. The iPhone 14 simulators are too old.
-2. **Apple Developer account: approved (2026-11-06).** Team ID `8HMW5H7KF8`; App Store name **"TerpsEat: UMD Dining"** ("TerpsEat" was taken; the home-screen name stays TerpsEat); bundle ID registered with Sign in with Apple + Push. Expo account `parzy99`; `apps/mobile/eas.json` added (EAS cloud builds, so no Xcode update needed). The EXPO_PUBLIC_* vars must be set as EAS env vars, since `.env.local` isn't uploaded. EAS project `@parzy99/terpseat` is linked, and the EXPO_PUBLIC_* vars are set in the EAS production and development environments.
-   - **App Store Connect API key** (Admin role): `~/.appstoreconnect/AuthKey_AN2LS26M5X.p8`. Load the env vars with `source ~/.appstoreconnect/eas.env` before running eas commands.
-   - Distribution certificate and provisioning profile are stored on Expo's servers and expire Nov 2027.
-   - **The `!` prompt has no TTY**, so `eas` prompts fail there. Use `eas login --device --non-interactive`, and run credential-creating builds under `expect` (the script answers each prompt with its default).
-   - Build: `cd apps/mobile && source ~/.appstoreconnect/eas.env && npx eas-cli build -p ios --profile production --non-interactive --no-wait` (works now that the credentials exist).
-   - Submit: `npx eas-cli submit -p ios --latest --non-interactive` (eas.json has `ascAppId` 6831707803 and the API key path).
-   - **Build 2 (Today-only, v1.0.0) was uploaded to TestFlight on 2026-11-06.** EAS created the internal TestFlight group "Team (Expo)". Still to do: **Sign in with Apple** (guideline 4.8) plus native Google sign-in (needs an iOS OAuth client ID).
-3. **Port the remaining tabs to native:** Swipe (next; `orderDeck` and undo logic port as-is from shared/web), Settings (hidden halls, search, favorites), Social and Stats, including the safety features above and XP/haptics with `expo-haptics`.
-4. **Native push** for the digest (APNs via `expo-notifications`).
-5. **Store listing:** screenshots, privacy nutrition label, and the age rating (the chat counts as user-generated content).
+### Apple and Expo accounts (all set up 2026-11-06)
+- **Apple Developer (Individual):** Team ID `8HMW5H7KF8`, account holder Apple ID `bwhite298@icloud.com`.
+- **App Store Connect app:** "TerpsEat : UMD Dining", id `6831707803`. "TerpsEat" was taken. Fix the stray space before the colon in App Information before review. The home-screen name stays TerpsEat.
+- **Krishiv Ohri** (`ohrikrishiv@gmail.com`) was invited as Admin; the invite expires Nov 9. Once he accepts, add him to the "Team (Expo)" TestFlight group.
+- **Expo account** `parzy99`. The `EXPO_PUBLIC_SUPABASE_*` vars are EAS env vars (production + development), because `.env.local` isn't uploaded.
+- **Keys** live in `~/.appstoreconnect/` (outside the repo, chmod 600):
+  - `AuthKey_AN2LS26M5X.p8`: App Store Connect API key, Admin role. Issuer ID `c67348e5-fc7d-4d4d-85ab-a2fb99765704`.
+  - `AuthKey_5NHMYP7AZB.p8`: Sign in with Apple key (also stored as worker secrets).
+  - `eas.env`: `source` it before any eas command. It sets the ASC key vars, the team, `EXPO_NO_CAPABILITY_SYNC=1` and `EAS_BUILD_NO_EXPO_GO_WARNING`.
+- **Bundle ID capabilities:** Sign in with Apple + Push Notifications, enabled via the ASC API. **Keep `EXPO_NO_CAPABILITY_SYNC=1`:** EAS's sync tries to turn push off and Apple rejects that.
+- Distribution certificate and provisioning profile are on Expo's servers and expire Nov 2027. The profile was regenerated after Sign in with Apple was added.
+
+### Build and ship
+```sh
+cd apps/mobile && source ~/.appstoreconnect/eas.env
+npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto-submit   # ~15-25 min, then TestFlight
+```
+- Build numbers come from EAS (`appVersionSource: remote`, autoIncrement). The latest is **6**.
+- `eas.json` submit profile has `ascAppId` and the API key path.
+- If a build needs new credentials (for example after a capability change), non-interactive mode refuses. Run it under `expect`, answering each prompt with its default (`--auto-submit` included); the script is easy to recreate.
+- Admin tasks without the web UI: a small Node script signs an ES256 JWT with the ASC key and calls `api.appstoreconnect.apple.com`. That's how the builds/processing checks, beta groups, testers, user invites, beta review details and capability changes were done.
+- **The ASC builds list doesn't show a build until Apple finishes processing it**, about 10-20 min after upload. Don't re-submit; Apple rejects a duplicate build number.
+
+### TestFlight status
+- **Internal group "Team (Expo)"** gets every build automatically. bwhite298@icloud.com is a tester. Build 6 is live there.
+- **External group "Public beta"**, public link **https://testflight.apple.com/join/ZB9rZkV6**. Build 6 was submitted for **Beta App Review** on 2026-11-06 (status WAITING_FOR_REVIEW). The link works for anyone once it's approved.
+- Beta info: review contact Benjamin White, bwhite298@icloud.com, +1 203-832-3411; feedback email bwhite298@icloud.com; no demo account (the reviewer can use Sign in with Apple); "What to Test" is set for build 6.
+
+### Sign-in (built 2026-11-06, in build 6)
+- **Apple:** native `expo-apple-authentication` → `supabase.auth.signInWithIdToken`. The Supabase Apple provider is on with Client ID `com.terpseat.app` and no secret (verified via `/auth/v1/settings`).
+- **Google:** Supabase hosted OAuth in an `expo-web-browser` auth session with PKCE, redirecting to `terpseat://auth-callback`. It reuses the web Google client, so there's no iOS client ID.
+  - The owner added `terpseat://**` to Supabase Redirect URLs. That can't be verified server-side, so a real sign-in on the phone is the test.
+- `supabase/config.toml` mirrors both changes (Apple provider + redirect URL).
+- **Delete account for Apple users:** the app asks Apple for a fresh authorization code and POSTs it with the user's access token to `https://api.terpseat.com/apple/revoke`.
+  - The handler is `workers/cron/src/apple.ts`. It checks the Supabase user, exchanges the code with a client-secret JWT, checks the Apple `sub` matches, and revokes the token.
+  - It's best effort; the account is deleted even if revocation fails. Backing out of the Apple sheet cancels the deletion.
+  - Tested only with mocked Apple/Supabase responses.
+
+### Still needed before App Store submission
+1. **Owner: test build 6 on the phone.** Continue with Apple, Continue with Google, favorites on Today, sign out, and Delete account (use a throwaway account). If Google lands on terpseat.com instead of returning to the app, the redirect URL isn't allowed.
+2. **Port Swipe** (next; `orderDeck` and the undo logic port as-is from shared/web), then Settings extras (hidden halls, diet, search/favorites), Stats, and Social with the safety features. Add XP/haptics with `expo-haptics`. A lean v1 (Today + Swipe + Settings + sign-in) is acceptable; Social could ship in 1.1.
+3. **Native push** for the digest: `expo-notifications`, store the Expo push token, and have the worker send through Expo's push API. The capability is already on.
+4. **Store listing:** 6.9" screenshots (1320×2868), description, keywords, support URL, privacy nutrition label (email, user ID, usage data), age rating (chat counts as user-generated content), review notes. Fix the app-name space.
 
 **Risk flagged to the owner:** "Terps"/"Terrapins" and the terrapin look are UMD trademarks. Contact UMD trademark licensing or Dining Services before submitting.
 
 ## Next up (owner's options, roughly in priority order)
 
-0. **App Store push (this week):** port Swipe to native while Apple approves the account, then Settings, sign-in (Apple + Google), native push, EAS build, listing. See App Store prep status above.
+0. **App Store push:** test build 6 → port Swipe → native push → store listing. See "Still needed before App Store submission" above.
 1. **Photo uploads in Admin.** Upload straight to Supabase Storage from a phone: no `npm run photos`, no redeploy. This fits the team photo shoot.
 2. **"Coming up" list.** When your favorites are served next. The scraper already stores 7 days.
 3. **Scraper alert webhook:** `ALERT_WEBHOOK_URL` isn't set yet; a Discord webhook would work.

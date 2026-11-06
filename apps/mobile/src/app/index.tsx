@@ -8,11 +8,13 @@ import {
   defaultMeal,
   dishesToday,
   groupKey,
-  isHighlighted,
+  isShown,
+  passesFilters,
   prettyDate,
   rankRows,
   recommendHalls,
   sortMeals,
+  tierOf,
   titleOf,
   type DishToday,
   type Filters,
@@ -21,28 +23,38 @@ import {
 } from '@terpseat/shared';
 import { DishImage } from '../components/DishImage';
 import { TodaySkeleton } from '../components/Skeleton';
-import { todayISO, useCurated, useDishRatings, useMenu, type DishRating } from '../lib/data';
+import { todayISO, useCurated, useDishRatings, useMenu, useProfile, useSwipes, type DishRating } from '../lib/data';
+import { useSession } from '../lib/session';
 import { colors, radius } from '../lib/theme';
 
-// Until sign-in lands, everyone sees the signed-out view: no swipes, no filters.
+// Signed out: no swipes, no filters, every hall.
 const NO_SWIPES: SwipeMap = new Map();
-const NO_FILTERS: Filters = { dietPrefs: [], hiddenAllergens: [] };
+const NO_STRINGS: string[] = [];
 
 export default function TodayScreen() {
   const date = todayISO();
   const menu = useMenu(date);
   const curated = useCurated().data ?? false;
   const ratings = useDishRatings(date);
+  const userId = useSession().session?.user.id;
+  const profile = useProfile(userId).data;
+  const swipesQuery = useSwipes(userId);
+  const swipes = (userId && swipesQuery.data) || NO_SWIPES;
+  const dietPrefs = (userId && profile?.diet_prefs) || NO_STRINGS;
+  const hiddenAllergens = (userId && profile?.hidden_allergens) || NO_STRINGS;
+  const filters: Filters = useMemo(() => ({ dietPrefs, hiddenAllergens }), [dietPrefs, hiddenAllergens]);
+  const hiddenHalls = (userId && profile?.hidden_halls) || NO_STRINGS;
   const [refreshing, setRefreshing] = useState(false);
 
-  const rows = menu.data ?? [];
+  const allRows = menu.data ?? [];
+  const rows = useMemo(() => allRows.filter((r) => !hiddenHalls.includes(r.hall_id)), [allRows, hiddenHalls]);
   const meals = useMemo(() => sortMeals(rows.map((r) => r.meal)), [rows]);
   const meal = defaultMeal(meals);
   const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
-  const dishes = useMemo(() => dishesToday(rows, NO_FILTERS), [rows]);
+  const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
   const halls = useMemo(
-    () => recommendHalls(mealRows.filter((r) => isHighlighted(r, curated)), NO_SWIPES, NO_FILTERS),
-    [mealRows, curated],
+    () => recommendHalls(mealRows.filter((r) => isShown(r, curated, swipes)), swipes, filters),
+    [mealRows, curated, swipes, filters],
   );
   const hallOrder = [...new Set([...halls.map((h) => h.hallId), ...mealRows.map((r) => r.hall_id)])];
   const [openHalls, setOpenHalls] = useState<Set<string>>();
@@ -59,7 +71,7 @@ export default function TodayScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([menu.refetch(), ratings.refetch()]);
+    await Promise.all([menu.refetch(), ratings.refetch(), userId ? swipesQuery.refetch() : null]);
     setRefreshing(false);
   };
 
@@ -84,7 +96,7 @@ export default function TodayScreen() {
 
         {meal && (
           <>
-            <Hero meal={meal} rows={mealRows} best={halls[0]?.hallId} />
+            <Hero meal={meal} rows={mealRows} best={halls[0]?.hallId} favorites={userId ? halls[0]?.favorites : undefined} />
             <Trending dishes={dishes} />
             {hallOrder.map((hallId) => {
               const hallRows = mealRows.filter((r) => r.hall_id === hallId);
@@ -95,6 +107,8 @@ export default function TodayScreen() {
                   name={hallRows[0]?.hall ?? ''}
                   rows={hallRows}
                   curated={curated}
+                  swipes={swipes}
+                  filters={filters}
                   meal={meal}
                   open={open.has(hallId)}
                   onToggle={() => toggle(hallId)}
@@ -109,11 +123,14 @@ export default function TodayScreen() {
   );
 }
 
-/** Best hall for this meal (by campus popularity until sign-in exists) and its top dishes. */
-function Hero({ meal, rows, best }: { meal: string; rows: MenuRow[]; best?: string }) {
-  const top = dedupeByDish(rows.filter((r) => r.hall_id === best && r.featured))
-    .sort((a, b) => b.likes - a.likes)
-    .slice(0, 3);
+/** Best hall for this meal and its top dishes: your favorites when signed in, else campus popularity. */
+function Hero({ meal, rows, best, favorites }: { meal: string; rows: MenuRow[]; best?: string; favorites?: string[] }) {
+  const top = favorites?.length
+    ? favorites.slice(0, 3)
+    : dedupeByDish(rows.filter((r) => r.hall_id === best && r.featured))
+        .sort((a, b) => b.likes - a.likes)
+        .slice(0, 3)
+        .map(titleOf);
   const hall = rows.find((r) => r.hall_id === best)?.hall;
   return (
     <LinearGradient
@@ -124,7 +141,9 @@ function Hero({ meal, rows, best }: { meal: string; rows: MenuRow[]; best?: stri
     >
       <Text style={styles.heroKicker}>Best for {meal}</Text>
       <Text style={styles.heroHall}>{hall ?? 'Nothing posted yet'}</Text>
-      {top.length > 0 && <Text style={styles.heroDishes}>{top.map(titleOf).join('  ·  ')}</Text>}
+      {top.length > 0 && <Text style={styles.heroDishes}>{favorites?.length ? '♥ ' : ''}
+          {top.join('  ·  ')}
+          {favorites && favorites.length > 3 ? `  +${favorites.length - 3} more` : ''}</Text>}
     </LinearGradient>
   );
 }
@@ -165,6 +184,8 @@ function HallSection({
   name,
   rows,
   curated,
+  swipes,
+  filters,
   meal,
   open,
   onToggle,
@@ -174,13 +195,20 @@ function HallSection({
   name: string;
   rows: MenuRow[];
   curated: boolean;
+  swipes: SwipeMap;
+  filters: Filters;
   meal: string;
   open: boolean;
   onToggle: () => void;
   ratings?: Map<string, DishRating>;
 }) {
   const [showFull, setShowFull] = useState(false);
-  const featured = rankRows(dedupeByDish(rows.filter((r) => isHighlighted(r, curated))), NO_SWIPES);
+  const featured = rankRows(
+    dedupeByDish(
+      rows.filter((r) => passesFilters(r, filters) && isShown(r, curated, swipes) && tierOf(r, swipes) !== 'disliked'),
+    ),
+    swipes,
+  );
   const featuredKeys = new Set(featured.map(groupKey));
   const rest = [...new Set(rows.filter((r) => !featuredKeys.has(groupKey(r))).map(titleOf))];
 
@@ -215,6 +243,7 @@ function HallSection({
                 />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text numberOfLines={1} style={styles.dishName}>
+                    {tierOf(r, swipes) === 'liked' && <Text style={{ color: colors.terp }}>♥ </Text>}
                     {titleOf(r)}
                   </Text>
                   <Text numberOfLines={1} style={styles.small}>
