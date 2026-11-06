@@ -1,6 +1,6 @@
 # TerpsEat — Session Handoff
 
-_Last updated: 2026-11-06 (evening) · everything is committed on `main` (deployed: DB incl. `expo_push` migration, web, cron worker incl. Expo push + `api.terpseat.com`; iOS **build 8** on TestFlight)_
+_Last updated: 2026-11-06 (evening) · everything is committed on `main` (deployed: DB incl. `expo_push` migration, web, cron worker incl. Expo push + `api.terpseat.com`; iOS **build 9** on TestFlight)_
 
 **Status:** 8 users on the PWA. The iOS app is on **TestFlight** (build 8: every web feature native except Admin Photos, sign-in gate, native push). **Goal: App Store ASAP** (the original target was ~Nov 8). **Owner direction (2026-11-06):** the iOS app is the product now; no webview wrappers, sign-in required before anything shows.
 
@@ -39,7 +39,7 @@ The owner is also the admin: they curate which dishes appear and moderate the ch
 | Piece | Where | Notes |
 |---|---|---|
 | Repo | github.com/benjamincwhite99/terpseat (private) | npm workspaces monorepo |
-| Database/Auth | Supabase project **terpseat**, ref `ulwezettcnslsdcdfmjb` (us-east-1) | linked via `supabase link`; migrations in `supabase/migrations/`; 13 migrations; `20261112000000_signature_dishes.sql` is **not applied yet** (see Pending deploy) |
+| Database/Auth | Supabase project **terpseat**, ref `ulwezettcnslsdcdfmjb` (us-east-1) | linked via `supabase link`; migrations in `supabase/migrations/`; all 13 applied |
 | Scraper + digest | Cloudflare Worker `terpseat-cron` + Queues `terpseat-scrape`, `terpseat-push` | cron `0 9-17 * * *` UTC = 5am–12pm ET hourly; scrape at 5am/10am, digest every hour for users with that `notify_hour`. Deploy: `cd workers/cron && npm run deploy`. **Redeploy it whenever `packages/shared` digest/rank code changes.** |
 | Web app | Cloudflare Worker **`terpseat`** (static assets, SPA fallback), custom domains terpseat.com + www | deploy: `cd apps/web && npm run deploy` (builds, then `wrangler deploy`) |
 | iOS app | `apps/mobile` (Expo SDK 58), bundle id `com.terpseat.app`, App Store Connect app id `6831707803`, EAS project `@parzy99/terpseat` | EAS cloud builds → TestFlight; see App Store prep status |
@@ -196,7 +196,7 @@ Done (web + shared):
 cd apps/mobile && source ~/.appstoreconnect/eas.env
 npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto-submit   # ~15-25 min, then TestFlight
 ```
-- Build numbers come from EAS (`appVersionSource: remote`, autoIncrement). The latest is **8**.
+- Build numbers come from EAS (`appVersionSource: remote`, autoIncrement). The latest is **9**.
 - `eas.json` submit profile has `ascAppId` and the API key path.
 - If a build needs new credentials (for example after a capability change), non-interactive mode refuses. Run it under `expect`, answering each prompt with its default (`--auto-submit` included); the script is easy to recreate.
 - Admin tasks without the web UI: a small Node script signs an ES256 JWT with the ASC key and calls `api.appstoreconnect.apple.com`. That's how the builds/processing checks, beta groups, testers, user invites, beta review details and capability changes were done.
@@ -233,12 +233,11 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 
 **Risk flagged to the owner:** "Terps"/"Terrapins" and the terrapin look are UMD trademarks. Contact UMD trademark licensing or Dining Services before submitting.
 
-## Pending deploy: signature dishes (built 2026-11-06, needs owner OK)
-Everything is built and tested locally, but none of it is deployed. Order:
-1. `npx -y supabase@2 db push --dry-run`, then `echo Y | npx -y supabase@2 db push` (migration `20261112000000_signature_dishes.sql`).
-2. `cd workers/cron && npm run deploy` (new digest title).
-3. EAS build 9 → TestFlight.
-- **Heads-up:** after step 1, nobody gets a digest until they ★ something. That includes the 8 PWA users, and the **web app has no ★ UI yet**. Either port ★ to the web or tell the testers.
+## Signature dishes: shipped 2026-11-06
+DB migration, cron worker, web and iOS **build 9** (EAS build `ee52fd5b`, auto-submitted to TestFlight) are all live.
+- **Heads-up:** nobody gets a digest until they ★ something. That includes the 8 PWA users, and the **web app has no ★ UI yet**.
+- Still to check on a device: dragging cards on the now-scrollable Swipe page, the ★ button, and the Best-for drop-down.
+- `.claude/settings.local.json` (gitignored) lets Claude run `npm run deploy` and `npx eas-cli build` without the auto-mode block.
 
 ## Next up (owner's options, roughly in priority order)
 
