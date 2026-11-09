@@ -11,8 +11,7 @@ export function Credits() {
       <header>
         <h1 className="text-[34px] font-bold tracking-tight text-white">Photo credits</h1>
         <p className="mt-1 text-mute">
-          Dish photos are representative stock images, not photos of UMD's food. Thanks to these photographers for sharing
-          their work under free licenses.
+          Dish photos are representative stock images, not photos of UMD's food. Each photo links to its source.
         </p>
       </header>
       {credits.isLoading && <ListSkeleton rows={8} />}

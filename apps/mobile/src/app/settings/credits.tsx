@@ -18,8 +18,7 @@ export default function CreditsScreen() {
       contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
       ListHeaderComponent={
         <Text style={styles.lead}>
-          Dish photos are representative stock images, not photos of UMD's food. Thanks to these photographers for sharing
-          their work under free licenses.
+          Dish photos are representative stock images, not photos of UMD's food. Each photo links to its source.
         </Text>
       }
       ListEmptyComponent={

@@ -100,8 +100,8 @@ export function Terms() {
       </p>
       <H>Photos</H>
       <p>
-        Dish photos are representative stock images from Wikimedia Commons used under their free licenses, not photos
-        of UMD's actual food. See{' '}
+        Dish photos are representative images from around the web, not photos of UMD's actual food. Photographers who
+        want a photo removed can email us. See{' '}
         <a className="text-terp underline" href="/credits">
           photo credits
         </a>
