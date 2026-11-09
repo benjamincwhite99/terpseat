@@ -1,8 +1,8 @@
 # TerpsEat — Session Handoff
 
-_Last updated: 2026-11-06 (evening) · everything is committed on `main` (deployed: DB incl. `expo_push` migration, web, cron worker incl. Expo push + `api.terpseat.com`; iOS **build 9** on TestFlight)_
+_Last updated: 2026-11-09 · all code is pushed on `main` (deployed: DB incl. the `signature_dishes` migration, web, cron worker + `api.terpseat.com`; iOS **build 9** submitted to TestFlight)._
 
-**Status:** 8 users on the PWA. The iOS app is on **TestFlight** (build 8: every web feature native except Admin Photos, sign-in gate, native push). **Goal: App Store ASAP** (the original target was ~Nov 8). **Owner direction (2026-11-06):** the iOS app is the product now; no webview wrappers, sign-in required before anything shows.
+**Status:** 8 users on the PWA. The iOS app is on **TestFlight**. Build 9 has every web feature native except Admin Photos, plus the sign-in gate, native push, **★ signature dishes, a shuffled deck, Browse by cuisine and a tappable Best-for card**. **Goal: App Store ASAP** (the original target was ~Nov 8). **Owner direction (2026-11-06):** the iOS app is the product now; no webview wrappers, sign-in required before anything shows.
 
 Start a new session with: **"Read HANDOFF.md and README.md, then let's continue with <task>."**
 
@@ -154,6 +154,7 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
 11. **React is pinned to exactly 19.3.0 repo-wide** (root `overrides`), because React Native 0.88 requires it. Two React copies crash the iOS app. Check with `npm ls react`.
 12. **The repo isn't Prettier-formatted** (120-column lines, single quotes, hand formatted). Don't run Prettier over whole files.
 13. **The owner's `!` shell commands must be their own message.** A second `!` line in the same input doesn't run.
+   - **Xcode license (2026-11-09):** `git` and `python3` fail with "You have not agreed to the Xcode license agreements" (probably after an Xcode update). Fix: the owner runs `sudo xcodebuild -license accept` in the Terminal app (the `!` prompt has no TTY, so sudo can't ask for a password there), or opens Xcode and clicks Agree. Accepted 2026-11-09.
 14. **Playwright screenshots:** the bundled Chromium isn't installed, so launch with `channel: 'chrome'`. Restart `vite preview` after every rebuild, or it serves a stale asset list and the page goes blank.
 15. **The `!` prompt has no TTY.** Interactive CLIs (`eas login`, credential prompts) fail there.
    - Expo login: `eas login --device --non-interactive`, then `--resume <id> --match <number>`.
@@ -203,9 +204,9 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 - **The ASC builds list doesn't show a build until Apple finishes processing it**, about 10-20 min after upload. Don't re-submit; Apple rejects a duplicate build number.
 
 ### TestFlight status
-- **Internal group "Team (Expo)"** (id `36eae9d2-cfc5-4115-9a43-7de5a050c580`) gets every build automatically. Testers: bwhite298@icloud.com and ohrikrishiv@gmail.com (both installed). Builds 6, 7, 8 are VALID; 8 is current.
+- **Internal group "Team (Expo)"** (id `36eae9d2-cfc5-4115-9a43-7de5a050c580`) gets every build automatically. Testers: bwhite298@icloud.com and ohrikrishiv@gmail.com (both installed). Builds 6, 7, 8 are VALID. Build 9 was submitted 2026-11-06, but nobody has checked whether Apple finished processing it (use the ASC API helper to confirm it's VALID).
 - Krish first opened the App Store Connect *team* email, which always opens the ASC website. The TestFlight invite is a separate email that only comes after adding someone to a beta group. Nobody needs the Apple Developer app or program to test.
-- **External group "Public beta"** (id `6aa9cf69-03da-4ef7-8968-e3fa1b636c48`), public link **https://testflight.apple.com/join/ZB9rZkV6**. Only **build 6** (old: Today only) was submitted for **Beta App Review** (WAITING_FOR_REVIEW). **To do:** add build 8 to this group and submit it for Beta App Review, with updated "What to Test".
+- **External group "Public beta"** (id `6aa9cf69-03da-4ef7-8968-e3fa1b636c48`), public link **https://testflight.apple.com/join/ZB9rZkV6**. Only **build 6** (old: Today only) was submitted for **Beta App Review** (WAITING_FOR_REVIEW). **To do:** add build 9 to this group and submit it for Beta App Review, with updated "What to Test".
 - ASC API helper: a ~20-line Node script signs an ES256 JWT with `~/.appstoreconnect/AuthKey_AN2LS26M5X.p8` (kid `AN2LS26M5X`, issuer above, aud `appstoreconnect-v1`, `dsaEncoding: 'ieee-p1363'`) and calls `api.appstoreconnect.apple.com`. Recreate it in the scratchpad. Auto mode blocks tester/permission grants unless the owner says so explicitly.
 - Beta info: review contact Benjamin White, bwhite298@icloud.com, +1 203-832-3411; feedback email bwhite298@icloud.com; no demo account (the reviewer can use Sign in with Apple); "What to Test" is set for build 6.
 
@@ -220,13 +221,14 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
   - Tested only with mocked Apple/Supabase responses.
 
 ### Still needed before App Store submission
-1. **Owner: test build 8 on the phone** (in progress when the session ended):
+1. **Owner: test build 9 on the phone** (not done yet):
+   - New in 9: drag cards on the now-scrollable Swipe page (dragging shouldn't scroll the page), scroll down to Browse by cuisine (♥/★ per dish), the ★ button (the card flies off with a "★ SIGNATURE" stamp), and tap Today's "Best for" card to drop down your favorites there.
    - Continue with Google should now return to the app (redirect fix is server-side, live).
-   - Settings → Morning heads-up → Allow, like a dish on today's menu, then send a test: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" "https://terpseat-cron.benjamincwhite99.workers.dev/run?job=digest&user=5f715315-3e80-4479-9f7d-57d51cc16bd4&force=1"`, and check `push_subscriptions` has an `ExponentPushToken[...]` row. Not yet verified end to end.
+   - Settings → Morning heads-up → Allow, **★ a dish** on today's menu (a plain like no longer triggers the digest), then send a test: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" "https://terpseat-cron.benjamincwhite99.workers.dev/run?job=digest&user=5f715315-3e80-4479-9f7d-57d51cc16bd4&force=1"`, and check `push_subscriptions` has an `ExponentPushToken[...]` row. Not yet verified end to end.
    - Walk every tab: Swipe (drag, undo, search), Today check-in + 👍/👎, Stats, Social (rules, post, ⋯ report/block/delete), Settings (diet/allergies/halls, favorites, Admin → Reports/Curate/New foods, Photo credits), XP popup.
    - Check the Swipe buttons sit above the tab bar (uses `react-native-screens/experimental` SafeAreaView; not confirmed on a device).
-2. **App size:** build 6 showed ~45 MB (owner thinks it's too big; build 8 adds expo-notifications). Measure the build 8 IPA first. Suspects: expo-sqlite (only used for Supabase auth storage → could switch to expo-secure-store), expo-image codecs, unused assets. React Native + Hermes alone is roughly 20 MB.
-3. **Public beta:** add build 8 to "Public beta" and submit it for Beta App Review.
+2. **App size:** build 6 showed ~45 MB (owner thinks it's too big; builds 8+ add expo-notifications). Measure the build 9 IPA first. Suspects: expo-sqlite (only used for Supabase auth storage → could switch to expo-secure-store), expo-image codecs, unused assets. React Native + Hermes alone is roughly 20 MB.
+3. **Public beta:** add build 9 to "Public beta" and submit it for Beta App Review.
 4. **Store listing:** 6.9" screenshots (1320×2868), description, keywords, support URL, privacy nutrition label (email, user ID, usage data), age rating (chat counts as user-generated content), review notes. Fix the app-name space.
    - The forced sign-in gate is a mild guideline 5.1.1(v) risk (Today's menus aren't account-based). If review objects, let signed-out users see Today.
    - Mention in review notes: Sign in with Apple works for the reviewer, chat has report/block + 24h moderation.
@@ -241,7 +243,8 @@ DB migration, cron worker, web and iOS **build 9** (EAS build `ee52fd5b`, auto-s
 
 ## Next up (owner's options, roughly in priority order)
 
-0. **App Store push:** test build 8 → app size → public beta → store listing. See "Still needed before App Store submission" above.
+0. **App Store push:** test build 9 → app size → public beta → store listing. See "Still needed before App Store submission" above.
+0.5. **★ on the web app.** The PWA can't set signatures, so web-only users get no digest. It uses the same `signature` columns; port `useSignatures` / `useSetSignature` from `apps/mobile/src/lib/data.ts`.
 1. **Photo uploads in Admin.** Upload straight to Supabase Storage from a phone: no `npm run photos`, no redeploy. This fits the team photo shoot.
 2. **"Coming up" list.** When your favorites are served next. The scraper already stores 7 days.
 3. **Scraper alert webhook:** `ALERT_WEBHOOK_URL` isn't set yet; a Discord webhook would work.
