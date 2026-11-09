@@ -7,6 +7,7 @@
  * menu rows carry the dish they belong to (or null if not featured).
  */
 
+import { defaultMeal } from './dates';
 import type { PhotoCredit } from './photos';
 
 export interface MenuRow {
@@ -62,6 +63,22 @@ export function sortMeals(meals: Iterable<string>): string[] {
     const ib = MEAL_ORDER.indexOf(b);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
   });
+}
+
+/**
+ * The meal each hall is serving right now. Halls don't share one schedule: on weekends
+ * South Campus and the Y serve brunch while 251 North serves breakfast and lunch, so
+ * picking a single campus-wide meal hides every hall that isn't serving it.
+ */
+export function currentMeals(rows: Iterable<Pick<MenuRow, 'hall_id' | 'meal'>>, now = new Date()): Map<string, string> {
+  const byHall = new Map<string, string[]>();
+  for (const r of rows) byHall.set(r.hall_id, [...(byHall.get(r.hall_id) ?? []), r.meal]);
+  const out = new Map<string, string>();
+  for (const [hall, meals] of byHall) {
+    const meal = defaultMeal(sortMeals(meals), now);
+    if (meal) out.set(hall, meal);
+  }
+  return out;
 }
 
 export function passesFilters(row: Pick<MenuRow, 'allergens' | 'diet_tags'>, f: Filters): boolean {

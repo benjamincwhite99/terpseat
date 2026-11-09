@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  currentMeals,
   dedupeByDish,
   groupKey,
   dishesToday,
@@ -29,7 +30,7 @@ import {
   type CheckIn,
   type Profile,
 } from '../lib/data';
-import { defaultMeal, prettyDate } from '../lib/format';
+import { prettyDate } from '../lib/format';
 import { TodaySkeleton } from '../components/Skeleton';
 import { haptic } from '../lib/haptics';
 import { navigate } from '../lib/router';
@@ -55,10 +56,12 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
   const unrated = dishes.filter((d) => !swipes.has(d.dishId)).length;
 
-  const meals = useMemo(() => sortMeals(rows.map((r) => r.meal)), [rows]);
+  // Each hall's own current meal (weekends: brunch at some halls, breakfast/lunch at North).
   const now = useNow();
-  const meal = defaultMeal(meals, now);
-  const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
+  const hallMeal = useMemo(() => currentMeals(rows, now), [rows, now]);
+  const slotMeals = useMemo(() => sortMeals(hallMeal.values()), [hallMeal]);
+  const meal = slotMeals.length ? slotMeals.join(' & ') : undefined;
+  const mealRows = useMemo(() => rows.filter((r) => hallMeal.get(r.hall_id) === r.meal), [rows, hallMeal]);
   const halls = useMemo(
     () => recommendHalls(mealRows.filter((r) => isShown(r, curated, swipes)), swipes, filters),
     [mealRows, swipes, curated, filters],
@@ -66,7 +69,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
   const likedCount = [...swipes.values()].filter(Boolean).length;
   const hallOrder = [...new Set([...halls.map((h) => h.hallId), ...mealRows.map((r) => r.hall_id)])];
   const checkIns = useCheckIns(userId, date).data ?? [];
-  const checkIn = meal ? checkIns.find((c) => c.meal === meal) : undefined;
+  const checkIn = checkIns.find((c) => slotMeals.includes(c.meal));
   // Best hall starts open; the rest are collapsed. Resets when the meal changes.
   const [openHalls, setOpenHalls] = useState<{ meal?: string; ids: Set<string> }>({ ids: new Set() });
   const open = openHalls.meal === meal ? openHalls.ids : new Set(hallOrder.slice(0, 1));
@@ -108,7 +111,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
               swipes={swipes}
               filters={filters}
               curated={curated}
-              meal={meal}
+              meal={hallMeal.get(hallId)!}
               open={open.has(hallId)}
               onToggle={() => toggleHall(hallId)}
               userId={userId}

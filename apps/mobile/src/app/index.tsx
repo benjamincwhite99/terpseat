@@ -5,11 +5,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import {
   dedupeByDish,
-  defaultMeal,
+  currentMeals,
   dishesToday,
   groupKey,
   isShown,
   isSignature,
+  localHour,
   passesFilters,
   prettyDate,
   rankRows,
@@ -69,10 +70,13 @@ export default function TodayScreen() {
 
   const allRows = menu.data ?? [];
   const rows = useMemo(() => allRows.filter((r) => !hiddenHalls.includes(r.hall_id)), [allRows, hiddenHalls]);
-  const meals = useMemo(() => sortMeals(rows.map((r) => r.meal)), [rows]);
-  const meal = defaultMeal(meals);
-  const mealRows = useMemo(() => rows.filter((r) => r.meal === meal), [rows, meal]);
-  const checkIn = meal ? checkIns.data?.find((c) => c.meal === meal) : undefined;
+  // Each hall's own current meal (weekends: brunch at some halls, breakfast/lunch at North).
+  const hour = localHour(new Date(), 'America/New_York');
+  const hallMeal = useMemo(() => currentMeals(rows), [rows, hour]);
+  const slotMeals = useMemo(() => sortMeals(hallMeal.values()), [hallMeal]);
+  const meal = slotMeals.length ? slotMeals.join(' & ') : undefined;
+  const mealRows = useMemo(() => rows.filter((r) => hallMeal.get(r.hall_id) === r.meal), [rows, hallMeal]);
+  const checkIn = checkIns.data?.find((c) => slotMeals.includes(c.meal));
   const dishes = useMemo(() => dishesToday(rows, filters), [rows, filters]);
   const halls = useMemo(
     () => recommendHalls(mealRows.filter((r) => isShown(r, curated, swipes)), swipes, filters, signatures),
@@ -154,7 +158,7 @@ export default function TodayScreen() {
                   swipes={swipes}
                   signatures={signatures}
                   filters={filters}
-                  meal={meal}
+                  meal={hallMeal.get(hallId)!}
                   open={open.has(hallId)}
                   onToggle={() => toggle(hallId)}
                   ratings={ratings.data}

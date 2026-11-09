@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  currentMeals,
   dedupeByDish,
   dishesToday,
   isHighlighted,
@@ -183,5 +184,26 @@ describe('recommendHalls with signature dishes', () => {
     ]);
     const [best] = recommendHalls(rows, swipes, none, new Set(['d-Orange Chicken']));
     expect(best).toMatchObject({ hallId: 's', signatures: [] });
+  });
+});
+
+describe('currentMeals', () => {
+  // Saturday Nov 7, 2026 in Eastern time.
+  const weekend = [
+    { hall_id: 'north', meal: 'breakfast' },
+    { hall_id: 'north', meal: 'lunch' },
+    { hall_id: 'north', meal: 'dinner' },
+    { hall_id: 'y', meal: 'brunch' },
+    { hall_id: 'y', meal: 'dinner' },
+  ];
+  const at = (h: number) => new Date(`2026-11-07T${String(h + 5).padStart(2, '0')}:00:00Z`);
+
+  it('keeps brunch halls alongside breakfast and lunch halls', () => {
+    expect(Object.fromEntries(currentMeals(weekend, at(8)))).toEqual({ north: 'breakfast', y: 'brunch' });
+    expect(Object.fromEntries(currentMeals(weekend, at(12)))).toEqual({ north: 'lunch', y: 'brunch' });
+  });
+
+  it('moves every hall to dinner in the evening', () => {
+    expect(Object.fromEntries(currentMeals(weekend, at(17)))).toEqual({ north: 'dinner', y: 'dinner' });
   });
 });
