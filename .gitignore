@@ -9,3 +9,4 @@ dist/
 supabase/.temp/
 *.local
 .claude/settings.local.json
+Screenshots/
