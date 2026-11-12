@@ -57,6 +57,7 @@ export default function SettingsScreen() {
         <Group title="About">
           <Row label="Privacy Policy" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/privacy')} />
           <Row label="Terms of Use" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/terms')} />
+          <Row label="Help & support" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/support')} />
           <Row label="Photo credits" chevron onPress={() => router.push('/settings/credits')} />
           <Row label="Contact us" chevron onPress={() => Linking.openURL('mailto:benjamincwhite99@gmail.com?subject=TerpsEat')} />
         </Group>

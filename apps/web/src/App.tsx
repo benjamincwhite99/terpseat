@@ -16,6 +16,7 @@ const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin
 const Credits = lazy(() => import('./pages/Credits').then((m) => ({ default: m.Credits })));
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })));
+const Support = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Support })));
 
 /** Placeholder while sign-in or a page's code loads, shaped like that page. */
 function RouteSkeleton({ route }: { route: Route }) {
@@ -85,6 +86,8 @@ export function App() {
             <Credits />
           ) : route === '/terms' ? (
             <Terms />
+          ) : route === '/support' ? (
+            <Support />
           ) : (
             <Today userId={userId} profile={profile.data} />
           )}

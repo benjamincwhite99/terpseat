@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
 /** Tiny pathname router: the app has a handful of screens, so no router dependency. */
-export type Route = '/' | '/swipe' | '/social' | '/stats' | '/me' | '/admin' | '/privacy' | '/terms' | '/credits';
-const ROUTES: Route[] = ['/', '/swipe', '/social', '/stats', '/me', '/admin', '/privacy', '/terms', '/credits'];
+export type Route = '/' | '/swipe' | '/social' | '/stats' | '/me' | '/admin' | '/privacy' | '/terms' | '/credits' | '/support';
+const ROUTES: Route[] = ['/', '/swipe', '/social', '/stats', '/me', '/admin', '/privacy', '/terms', '/credits', '/support'];
 
 const current = (): Route => {
   const p = window.location.pathname.replace(/\/+$/, '') || '/';

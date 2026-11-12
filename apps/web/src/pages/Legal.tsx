@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 const CONTACT = 'benjamincwhite99@gmail.com';
-const UPDATED = 'November 4, 2026';
+const UPDATED = 'November 12, 2026';
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -31,6 +31,11 @@ export function Privacy() {
           or access any other Google data.
         </li>
         <li>
+          <b>From Sign in with Apple:</b> an Apple account ID and the email address Apple shares with us (which may be a
+          private relay address), plus your name if you choose to share it. When you delete your account we also ask
+          Apple to revoke TerpsEat's access.
+        </li>
+        <li>
           <b>What you tell the app:</b> the dishes you like or pass on, dietary preferences, allergens you choose to hide,
           meal ratings, dining hall check-ins (which hall, meal and dishes), and notification settings.
         </li>
@@ -39,8 +44,8 @@ export function Privacy() {
           rate limits and remove abuse, but other users only see the message, when it was posted and your level.
         </li>
         <li>
-          <b>If you turn on notifications:</b> a push subscription token from your browser so we can send your morning
-          digest.
+          <b>If you turn on notifications:</b> a push token for your browser or iPhone so we can send your morning
+          digest. On iPhone it is delivered through Expo's push service and Apple Push Notification service.
         </li>
       </ul>
       <H>How we use it</H>
@@ -53,8 +58,9 @@ export function Privacy() {
       <p>We don't sell or rent your data, show ads based on it, or share it with anyone except the providers below.</p>
       <H>Where it's stored</H>
       <p>
-        Data is stored with Supabase (database and sign-in) and served through Cloudflare. Menu information comes from
-        UMD's public nutrition website.
+        Data is stored with Supabase (database and sign-in) and served through Cloudflare. iPhone notifications are sent
+        through Expo and Apple. Menu information comes from UMD's public nutrition website. We don't use advertising or
+        third-party analytics SDKs, and we don't track you across other apps or websites.
       </p>
       <H>Deleting your data</H>
       <p>
@@ -115,6 +121,42 @@ export function Terms() {
       <H>Contact</H>
       <p>
         Questions: <a className="text-terp underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>
+      </p>
+    </Page>
+  );
+}
+
+export function Support() {
+  return (
+    <Page title="Support">
+      <p>
+        TerpsEat is a free, student-run app for the University of Maryland dining halls. Questions, bug reports, a post
+        that needs a look, or a photo you want removed: email us and a real person will reply, usually within a day.
+      </p>
+      <p>
+        <a className="text-terp underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>
+      </p>
+      <H>Common questions</H>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          <b>The menu looks wrong.</b> Menus come from UMD's nutrition website, which dining halls sometimes change late.
+          Always check the posted labels, especially for allergens.
+        </li>
+        <li>
+          <b>I'm not getting my morning heads-up.</b> Turn it on in Settings, then ★ a dish. Only signature dishes trigger
+          the heads-up.
+        </li>
+        <li>
+          <b>How do I report or block someone in the chat?</b> Tap ⋯ on their post. Blocks can be undone in Settings.
+        </li>
+        <li>
+          <b>How do I delete my account?</b> Settings → Account → Delete account. It erases everything immediately.
+        </li>
+      </ul>
+      <p>
+        See also the{' '}
+        <a className="text-terp underline" href="/privacy">Privacy Policy</a> and{' '}
+        <a className="text-terp underline" href="/terms">Terms of Service</a>.
       </p>
     </Page>
   );
