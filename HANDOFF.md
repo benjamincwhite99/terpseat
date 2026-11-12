@@ -1,6 +1,6 @@
 # TerpsEat — Session Handoff
 
-_Last updated: 2026-11-09 · all code is pushed on `main` (deployed: DB incl. the `signature_dishes` migration, web, cron worker + `api.terpseat.com`; iOS **build 9** submitted to TestFlight)._
+_Last updated: 2026-11-12 · all code is pushed on `main` (deployed: DB incl. the `signature_dishes` migration, web, cron worker + `api.terpseat.com`; iOS **build 9** submitted to TestFlight)._
 
 **Status:** 8 users on the PWA. The iOS app is on **TestFlight**. Build 9 has every web feature native except Admin Photos, plus the sign-in gate, native push, **★ signature dishes, a shuffled deck, Browse by cuisine and a tappable Best-for card**. **Goal: App Store ASAP** (the original target was ~Nov 8). **Owner direction (2026-11-06):** the iOS app is the product now; no webview wrappers, sign-in required before anything shows.
 
@@ -219,6 +219,12 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
   - The handler is `workers/cron/src/apple.ts`. It checks the Supabase user, exchanges the code with a client-secret JWT, checks the Apple `sub` matches, and revokes the token.
   - It's best effort; the account is deleted even if revocation fails. Backing out of the Apple sheet cancels the deletion.
   - Tested only with mocked Apple/Supabase responses.
+
+### Store listing: filled via the ASC API 2026-11-12
+- Name fixed to **"TerpsEat: UMD Dining"**, subtitle, description, keywords, promo text, support URL (`/support`, new web page), marketing URL, privacy URL, copyright, categories (Food & Drink / Lifestyle), content rights (uses third-party content), age rating (UGC + chat, **override 13+**), review notes + contact, price **Free**, availability **US only**. ASC version renamed `1.0` → `1.0.0` to match the app.
+- Privacy policy now covers Sign in with Apple + iOS push via Expo/APNs (dated Nov 12). Settings → About has **Help & support**.
+- **Build 11** (EAS `676d106b`, commit 64ed026) has those changes + SDK 58 patch bumps; auto-submitted to TestFlight.
+- **Owner still has to:** (1) `cd apps/web && npm run deploy` (the auto-mode guard blocked Claude) so `/support` and the new privacy text are live; (2) fill **App Privacy** in the ASC website (no API): Email, Name, User ID, Other User Content (chat posts), Product Interaction (swipes/check-ins/ratings), Device ID (push token); all "linked to user", "App Functionality" only, no tracking; (3) upload **6.9" screenshots** (1320×2868); (4) test build 11, then attach it to version 1.0.0 and submit for review.
 
 ### Still needed before App Store submission
 1. **Owner: test build 9 on the phone** (not done yet):
