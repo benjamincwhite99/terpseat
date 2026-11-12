@@ -226,6 +226,11 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 - **Build 11** (EAS `676d106b`, commit 64ed026) has those changes + SDK 58 patch bumps; auto-submitted to TestFlight.
 - **Owner still has to:** (web deployed 2026-11-12: `/support` + new privacy text are live) (2) fill **App Privacy** in the ASC website (no API): Email, Name, User ID, Other User Content (chat posts), Product Interaction (swipes/check-ins/ratings), Device ID (push token); all "linked to user", "App Functionality" only, no tracking; (3) ~~screenshots~~ done 2026-11-12: 5 shots resized to 1320×2868 (`~/Desktop/TerpsEat-AppStore-Screenshots`) and uploaded; **photo-rights risk:** commit db52236's dish photos come from the web with no license (the Swipe card credit shows `encrypted-tbn0.gstatic.com`), and ASC says we have rights to third-party content; (4) test build 11, then attach it to version 1.0.0 and submit for review.
 
+### Submitted for App Review 2026-11-12
+- **Version 1.0.0 (build 11) is WAITING_FOR_REVIEW** (review submission `a1e3620f-c956-49f4-a506-fcca572e57a9`). Release type: automatic after approval. App Privacy was filled in by the owner.
+- Build 11 was uploaded with `xcrun altool --upload-app ... --p8-file-path ~/.appstoreconnect/AuthKey_AN2LS26M5X.p8` because Expo's auto-submit sat IN_QUEUE; IPA is ~21.8 MB.
+- The owner chose to **submit with the current web-sourced dish photos** (known rights risk; swap in team photos ASAP).
+
 ### Still needed before App Store submission
 1. **Owner: test build 9 on the phone** (not done yet):
    - New in 9: drag cards on the now-scrollable Swipe page (dragging shouldn't scroll the page), scroll down to Browse by cuisine (♥/★ per dish), the ★ button (the card flies off with a "★ SIGNATURE" stamp), and tap Today's "Best for" card to drop down your favorites there.
