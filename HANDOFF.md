@@ -1,6 +1,6 @@
 # TerpsEat — Session Handoff
 
-_Last updated: 2026-11-12 · all code is pushed on `main` (deployed: DB incl. the `signature_dishes` migration, web, cron worker + `api.terpseat.com`; iOS **build 9** submitted to TestFlight)._
+_Last updated: 2026-11-13 · **1.0.0 live on the App Store; 1.0.1 in review** · all code is pushed on `main` (deployed: DB incl. the `signature_dishes` migration, web, cron worker + `api.terpseat.com`; iOS **build 9** submitted to TestFlight)._
 
 **Status:** 8 users on the PWA. The iOS app is on **TestFlight**. Build 9 has every web feature native except Admin Photos, plus the sign-in gate, native push, **★ signature dishes, a shuffled deck, Browse by cuisine and a tappable Best-for card**. **Goal: App Store ASAP** (the original target was ~Nov 8). **Owner direction (2026-11-06):** the iOS app is the product now; no webview wrappers, sign-in required before anything shows.
 
@@ -213,6 +213,7 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 
 ### Version 1.0.1 (built 2026-11-13; busyness backend live)
 - **1.0.0 (build 11) went live on the App Store 2026-11-13.** 1.0.1 carries everything below plus the Google sign-in change.
+- **1.0.1 (build 12, EAS `861b2c33`, commit aa73afe) is WAITING_FOR_REVIEW** (submitted 2026-11-13 23:34 ET, review submission `63197b9b-89b8-410c-90cf-b393744c0a6d`, release automatic after approval). Expo auto-submit worked this time. Not tested on a device or simulator before submitting (owner's call).
 - **Home day picker:** Today · next 3 days. Upcoming days use `components/DayAhead.tsx`: "Your favorites" by meal with halls, then each hall's menu by meal.
 - **Swipe right to un-favorite** (`components/SwipeToRemove.tsx`, `useRemoveFavorite`): on liked rows in hall sections and DayAhead. Deletes the dish swipe (back to unrated) or the search favorite. Not on the red hero card.
 - **Hall busyness** from the official UMD app's public pages (Modo Labs, `app.umd.edu/visitor/dining` and `/dining_averages`). UMD publishes only a live *level* (Less/Moderately/Extremely Busy) plus *average % capacity* per hall/weekday/hour. The app shows `~NN%` (typical for now, interpolated) colored by the live level, and "Moderately busy right now · usually ~NN% full at this time".
