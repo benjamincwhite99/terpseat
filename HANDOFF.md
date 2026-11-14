@@ -142,6 +142,7 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
    - Order matters: **`supabase db push` first, then the web deploy.** The new web app needs the new database functions.
    - Migrations that change APIs must ship together with the web deploy, because the old app breaks in between.
    - Auto mode refuses `supabase db push --yes`. Run `supabase db push --dry-run` first, then `echo Y | supabase db push`.
+   - **Use `npx supabase@2`, not the Homebrew `supabase`** (2026-11-13): macOS kills the Homebrew 2.106 binary on launch (exit 137, no output), and CLI 3.x rejects `config.toml` (`[inbucket]`). So: `npx supabase@2 db push --dry-run`, then `echo Y | npx supabase@2 db push --linked`.
 7. **Validate migrations locally with PGlite.** Every `supabase/tests/*.test.ts` applies all migrations with stubs.
    - PGlite runs as a superuser, which skips RLS, so wrap RLS checks in `set role authenticated` (see `dish_ratings.test.ts`).
    - Chat tests must set `chat_terms_at` first.
@@ -210,9 +211,20 @@ npx eas-cli build -p ios --profile production --non-interactive --no-wait --auto
 - ASC API helper: a ~20-line Node script signs an ES256 JWT with `~/.appstoreconnect/AuthKey_AN2LS26M5X.p8` (kid `AN2LS26M5X`, issuer above, aud `appstoreconnect-v1`, `dsaEncoding: 'ieee-p1363'`) and calls `api.appstoreconnect.apple.com`. Recreate it in the scratchpad. Auto mode blocks tester/permission grants unless the owner says so explicitly.
 - Beta info: review contact Benjamin White, bwhite298@icloud.com, +1 203-832-3411; feedback email bwhite298@icloud.com; no demo account (the reviewer can use Sign in with Apple); "What to Test" is set for build 6.
 
+### Version 1.0.1 (built 2026-11-13; busyness backend live)
+- **1.0.0 (build 11) went live on the App Store 2026-11-13.** 1.0.1 carries everything below plus the Google sign-in change.
+- **Home day picker:** Today · next 3 days. Upcoming days use `components/DayAhead.tsx`: "Your favorites" by meal with halls, then each hall's menu by meal.
+- **Swipe right to un-favorite** (`components/SwipeToRemove.tsx`, `useRemoveFavorite`): on liked rows in hall sections and DayAhead. Deletes the dish swipe (back to unrated) or the search favorite. Not on the red hero card.
+- **Hall busyness** from the official UMD app's public pages (Modo Labs, `app.umd.edu/visitor/dining` and `/dining_averages`). UMD publishes only a live *level* (Less/Moderately/Extremely Busy) plus *average % capacity* per hall/weekday/hour. The app shows `~NN%` (typical for now, interpolated) colored by the live level, and "Moderately busy right now · usually ~NN% full at this time".
+  - Parser: `packages/shared/src/busy.ts` (fixtures saved 2026-11-13). Worker: `workers/cron/src/busy.ts`; cron `*/10 * * * *` polls live 7am–10pm ET into `hall_busyness`; averages refresh Sundays 05:00 into `hall_busy_averages` (or `POST /run?job=busy-averages`). Live readings older than 30 min are hidden in the app.
+  - UMD's other feed (`dsa-ws01.umd.edu/DiningBusyMeter/get.json`, used by dining.umd.edu/dining-hall-status) was returning 500 on 2026-11-13; not used.
+  - Owner should give UMD Dining (umfood@umd.edu) a heads-up before this ships.
+
 ### Sign-in (built 2026-11-06, in build 6)
 - **Apple:** native `expo-apple-authentication` → `supabase.auth.signInWithIdToken`. The Supabase Apple provider is on with Client ID `com.terpseat.app` and no secret (verified via `/auth/v1/settings`).
-- **Google:** Supabase hosted OAuth in an `expo-web-browser` auth session with PKCE, redirecting to `terpseat://auth-callback`. It reuses the web Google client, so there's no iOS client ID.
+- **Google (build 12+):** the app talks to Google directly with the iOS OAuth client "TerpsEat iOS" (`797903730205-8kfmar5uk55528lg4dcp23evtl2hjqdv`, bundle `com.terpseat.app`, created 2026-11-13) using PKCE in an `expo-web-browser` auth session, then passes the ID token to `supabase.auth.signInWithIdToken`. That makes Google's screen say "continue to TerpsEat" instead of the `…supabase.co` domain.
+  - The Supabase Google provider's Client IDs field lists the web client, then the iOS client (comma-separated). Skip nonce checks stays off; the app sends no nonce.
+  - Builds 6–11 used Supabase hosted OAuth redirecting to `terpseat://auth-callback`; `signInWithGoogleViaSupabase` is kept as the fallback if `GOOGLE_IOS_CLIENT_ID` is emptied.
   - Supabase Redirect URLs (verified in the dashboard 2026-11-06): `terpseat://**`, `terpseat://auth-callback`, the two terpseat.com wildcards, localhost. Before that, `terpseat://` was missing, which is why Google landed on terpseat.com in build 6.
 - `supabase/config.toml` mirrors both changes (Apple provider + redirect URL).
 - **Delete account for Apple users:** the app asks Apple for a fresh authorization code and POSTs it with the user's access token to `https://api.terpseat.com/apple/revoke`.

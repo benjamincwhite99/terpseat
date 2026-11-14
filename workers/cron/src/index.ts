@@ -17,8 +17,12 @@
  * sent; the cron formats each row and enqueues one push per subscription on
  * the separate push queue (encryption is per message, so it fans out too).
  *
+ * Busyness (busy.ts): a second cron every 10 minutes reads the UMD app's live hall levels
+ * while halls are open (7am–10pm local); hourly averages are re-read Sundays at 05:00.
+ *
  * Manual (Authorization: Bearer <CRON_SECRET>):
  *   POST /run?job=scrape&days=0
+ *   POST /run?job=busy | busy-averages
  *   POST /run?job=digest&user=<uuid>[&force=1]   one user's digest now
  *
  * App (Authorization: Bearer <Supabase access token>):
@@ -38,6 +42,7 @@ import {
   type MenuSourceAdapter,
 } from '@terpseat/shared';
 import { handleAppleRevoke, type AppleEnv } from './apple';
+import { refreshBusyAverages, refreshLiveBusy } from './busy';
 
 export interface ScrapeJob {
   school: string;
@@ -70,6 +75,10 @@ export interface Env extends AppleEnv {
 
 const PUSH_QUEUE_NAME = 'terpseat-push';
 const DIGEST_HOURS = [5, 6, 7, 8, 9, 10, 11, 12];
+/** Must match the 10-minute entry in wrangler.toml. */
+const BUSY_CRON = '*/10 * * * *';
+/** Local hours to poll live busyness: halls open around 7am and close by 10pm. */
+const BUSY_HOURS = { from: 7, to: 21 };
 
 const ADAPTERS: MenuSourceAdapter[] = [umdAdapter];
 const adapterFor = (slug: string) => ADAPTERS.find((a) => a.schoolSlug === slug);
@@ -198,6 +207,17 @@ export default {
     const now = new Date(event.scheduledTime);
     // All current schools share a timezone; revisit when adding a school elsewhere.
     const hour = localHour(now, umdAdapter.timezone);
+    if (event.cron === BUSY_CRON) {
+      if (hour < BUSY_HOURS.from || hour > BUSY_HOURS.to) return;
+      // A miss just leaves the last reading, which the app hides once it's 30 minutes old.
+      await refreshLiveBusy(env).catch((e) => console.error('busy live failed', e));
+      return;
+    }
+    if (hour === 5 && now.getUTCDay() === 0) {
+      await refreshBusyAverages(env).catch((e) =>
+        alert(env, `⚠️ TerpsEat busy averages failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }
     if (hour === 5) await enqueue(env.SCRAPE_QUEUE, buildJobs(now, lookahead(env)));
     else if (hour === 10) await enqueue(env.SCRAPE_QUEUE, buildJobs(now, 0));
     // Today's menu is already in the DB from yesterday's lookahead scrape.
@@ -266,6 +286,8 @@ export default {
         const sent = await runDigest(env, localDate(new Date(), umdAdapter.timezone), p.notify_hour, user);
         return Response.json({ enqueued: sent });
       }
+      if (url.searchParams.get('job') === 'busy') return Response.json({ halls: await refreshLiveBusy(env) });
+      if (url.searchParams.get('job') === 'busy-averages') return Response.json({ rows: await refreshBusyAverages(env) });
       return new Response('unknown job', { status: 400 });
     }
     return new Response('not found', { status: 404 });

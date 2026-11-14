@@ -10,7 +10,8 @@ routes = [{ pattern = "api.terpseat.com", custom_domain = true }]
 workers_dev = true
 
 [triggers]
-crons = ["0 9-17 * * *"]
+# The second entry polls dining hall busyness (busy.ts); index.ts tells them apart by event.cron.
+crons = ["0 9-17 * * *", "*/10 * * * *"]
 
 # One hall/date per message, so each page parse gets its own free-tier CPU budget.
 [[queues.producers]]

@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { localDate, type MenuRow, type PhotoCredit, type SignatureSet, type SwipeMap } from '@terpseat/shared';
+import { localDate, typicalPercent, type MenuRow, type PhotoCredit, type SignatureSet, type SwipeMap } from '@terpseat/shared';
 import { publicDb, SCHOOL, supabase, TIMEZONE } from './supabase';
 import { xpMayHaveChanged } from './xp-events';
 
@@ -552,6 +552,18 @@ export function useFoodFavorite(userId: string | undefined) {
   });
 }
 
+/**
+ * Un-favorite something shown on a menu, by its `groupKey`: deletes the dish swipe
+ * (it goes back to unrated, so the deck can show it again) or the search favorite.
+ * Either way its ★ goes too.
+ */
+export function useRemoveFavorite(userId: string | undefined) {
+  const unswipe = useUnswipe(userId);
+  const food = useFoodFavorite(userId);
+  return (key: string) =>
+    key.startsWith('food:') ? food.mutate({ foodId: key.slice(5), on: false }) : unswipe.mutate(key);
+}
+
 export interface SearchResult {
   dish_id: string | null;
   food_id: string | null;
@@ -735,6 +747,73 @@ export function useResolveReport() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['reported-chat'] });
       qc.invalidateQueries({ queryKey: ['chat'] });
+    },
+  });
+}
+
+// ── Dining hall busyness (from the UMD app, via the cron worker) ────────────
+
+export interface HallBusy {
+  /** UMD's typical % capacity for this hall right now (weekday/hour average, interpolated). */
+  pct: number | null;
+  /** UMD's live reading, only when under 30 minutes old. */
+  live: { level: 1 | 2 | 3; label: string; window: string | null } | null;
+}
+
+const LIVE_MAX_AGE_MS = 30 * 60_000;
+
+/** Weekday (0 = Sunday), hour and minute on campus. */
+function campusClock(now: Date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIMEZONE,
+    weekday: 'short',
+    hour: 'numeric',
+    minute: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  return { dow, hour: Number(get('hour')), minute: Number(get('minute')) };
+}
+
+/** hall_id → busyness right now. Refreshes every 5 minutes while the app is open. */
+export function useBusyness() {
+  return useQuery({
+    queryKey: ['busyness'],
+    staleTime: 2 * 60_000,
+    refetchInterval: 5 * 60_000,
+    queryFn: async (): Promise<Map<string, HallBusy>> => {
+      const now = new Date();
+      const { dow, hour, minute } = campusClock(now);
+      const [live, averages] = await Promise.all([
+        publicDb.from('hall_busyness').select('hall_id, level, label, window_label, observed_at'),
+        publicDb.from('hall_busy_averages').select('hall_id, hour, pct').eq('dow', dow),
+      ]);
+      const liveRows = unwrap(live) as {
+        hall_id: string;
+        level: 1 | 2 | 3;
+        label: string;
+        window_label: string | null;
+        observed_at: string;
+      }[];
+      const avgRows = unwrap(averages) as { hall_id: string; hour: number; pct: number }[];
+
+      const byHall = new Map<string, Map<number, number>>();
+      for (const r of avgRows) {
+        if (!byHall.has(r.hall_id)) byHall.set(r.hall_id, new Map());
+        byHall.get(r.hall_id)!.set(r.hour, r.pct);
+      }
+      const out = new Map<string, HallBusy>();
+      for (const id of new Set([...byHall.keys(), ...liveRows.map((r) => r.hall_id)])) {
+        const hours = byHall.get(id);
+        const l = liveRows.find((r) => r.hall_id === id);
+        const fresh = l && now.getTime() - new Date(l.observed_at).getTime() < LIVE_MAX_AGE_MS;
+        out.set(id, {
+          pct: hours ? typicalPercent(hours, hour, minute) : null,
+          live: fresh ? { level: l.level, label: l.label, window: l.window_label } : null,
+        });
+      }
+      return out;
     },
   });
 }

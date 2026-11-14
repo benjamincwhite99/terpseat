@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import {
+  addDays,
   dedupeByDish,
   currentMeals,
   dishesToday,
@@ -24,21 +25,27 @@ import {
   type SignatureSet,
   type SwipeMap,
 } from '@terpseat/shared';
+import { BusyLine, BusyPill } from '../components/Busy';
+import { DayAhead } from '../components/DayAhead';
 import { DishImage } from '../components/DishImage';
+import { SwipeToRemove } from '../components/SwipeToRemove';
 import { TodaySkeleton } from '../components/Skeleton';
 import {
   todayISO,
   useCheckIn,
+  useBusyness,
   useCheckIns,
   useCurated,
   useDishRatings,
   useMenu,
   useProfile,
   useRateDish,
+  useRemoveFavorite,
   useSignatures,
   useSwipes,
   useUndoCheckIn,
   type CheckIn,
+  type HallBusy,
   type DishRating,
 } from '../lib/data';
 import { useSession } from '../lib/session';
@@ -50,9 +57,22 @@ const NO_SWIPES: SwipeMap = new Map();
 const NO_SIGNATURES: SignatureSet = new Set();
 const NO_STRINGS: string[] = [];
 
+/** Today plus this many upcoming days in the day picker (the scraper keeps about a week ahead). */
+const DAYS_AHEAD = 3;
+
+/** "Sat 15" for an ISO date. */
+const shortDay = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+const weekday = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+
 export default function TodayScreen() {
   const date = todayISO();
   const menu = useMenu(date);
+  // 0 = today; 1–3 = an upcoming day, shown with DayAhead instead of the live view.
+  const [offset, setOffset] = useState(0);
+  const viewDate = addDays(date, offset);
+  const aheadMenu = useMenu(viewDate);
   const curated = useCurated().data ?? false;
   const ratings = useDishRatings(date);
   const userId = useSession().session?.user.id;
@@ -67,9 +87,16 @@ export default function TodayScreen() {
   const hiddenHalls = (userId && profile?.hidden_halls) || NO_STRINGS;
   const [refreshing, setRefreshing] = useState(false);
   const checkIns = useCheckIns(userId, date);
+  const removeFavorite = useRemoveFavorite(userId);
+  const busyness = useBusyness();
+  const onRemove = userId ? removeFavorite : undefined;
 
   const allRows = menu.data ?? [];
   const rows = useMemo(() => allRows.filter((r) => !hiddenHalls.includes(r.hall_id)), [allRows, hiddenHalls]);
+  const aheadRows = useMemo(
+    () => (aheadMenu.data ?? []).filter((r) => !hiddenHalls.includes(r.hall_id)),
+    [aheadMenu.data, hiddenHalls],
+  );
   // Each hall's own current meal (weekends: brunch at some halls, breakfast/lunch at North).
   const hour = localHour(new Date(), 'America/New_York');
   const hallMeal = useMemo(() => currentMeals(rows), [rows, hour]);
@@ -114,6 +141,8 @@ export default function TodayScreen() {
     setRefreshing(true);
     await Promise.all([
       menu.refetch(),
+      busyness.refetch(),
+      offset > 0 ? aheadMenu.refetch() : null,
       ratings.refetch(),
       userId ? swipesQuery.refetch() : null,
       userId ? signaturesQuery.refetch() : null,
@@ -128,23 +157,78 @@ export default function TodayScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.mute} />}
       >
-        <Text style={styles.date}>{prettyDate(date)}</Text>
+        <Text style={styles.date}>{prettyDate(viewDate)}</Text>
         <Text style={styles.title}>
           Terps<Text style={{ color: colors.terp }}>Eat</Text>
         </Text>
 
-        {menu.isLoading && <TodaySkeleton />}
-        {menu.error && <Text style={styles.error}>Couldn't load menus: {(menu.error as Error).message}</Text>}
-        {menu.data && rows.length === 0 && (
+        <View style={styles.days} accessibilityRole="tablist">
+          {Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => {
+            const on = i === offset;
+            return (
+              <Pressable
+                key={i}
+                onPress={() => {
+                  if (on) return;
+                  Haptics.selectionAsync();
+                  setOffset(i);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={[styles.day, on && styles.dayOn]}
+              >
+                <Text style={[styles.dayText, on && { color: colors.white }]}>
+                  {i === 0 ? 'Today' : shortDay(addDays(date, i))}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {offset > 0 && (
+          <>
+            {aheadMenu.isLoading && <TodaySkeleton />}
+            {aheadMenu.error && <Text style={styles.error}>Couldn't load menus: {(aheadMenu.error as Error).message}</Text>}
+            {aheadMenu.data && aheadRows.length === 0 && (
+              <View style={[styles.card, { padding: 20 }]}>
+                <Text style={styles.mute}>No menus posted for {weekday(viewDate)} yet.</Text>
+              </View>
+            )}
+            {aheadRows.length > 0 && (
+              <DayAhead
+                rows={aheadRows}
+                curated={curated}
+                swipes={swipes}
+                signatures={signatures}
+                filters={filters}
+                dayName={`on ${weekday(viewDate)}`}
+                onRemove={onRemove}
+              />
+            )}
+          </>
+        )}
+
+        {offset === 0 && menu.isLoading && <TodaySkeleton />}
+        {offset === 0 && menu.error && (
+          <Text style={styles.error}>Couldn't load menus: {(menu.error as Error).message}</Text>
+        )}
+        {offset === 0 && menu.data && rows.length === 0 && (
           <View style={[styles.card, { padding: 20 }]}>
             <Text style={styles.mute}>No menus posted for today yet.</Text>
           </View>
         )}
 
-        {meal && (
+        {offset === 0 && meal && (
           <>
             {userId && profile && !profile.notify_enabled && <DigestNudge />}
-            <Hero meal={meal} rows={mealRows} best={best} faves={bestFaves} signatures={signatures} />
+            <Hero
+              meal={meal}
+              rows={mealRows}
+              best={best}
+              faves={bestFaves}
+              signatures={signatures}
+              busy={best ? busyness.data?.get(best) : undefined}
+            />
             <Trending dishes={dishes} />
             {hallOrder.map((hallId) => {
               const hallRows = mealRows.filter((r) => r.hall_id === hallId);
@@ -165,6 +249,8 @@ export default function TodayScreen() {
                   userId={userId}
                   date={date}
                   checkIn={checkIn}
+                  onRemove={onRemove}
+                  busy={busyness.data?.get(hallId)}
                 />
               );
             })}
@@ -225,12 +311,14 @@ function Hero({
   best,
   faves,
   signatures,
+  busy,
 }: {
   meal: string;
   rows: MenuRow[];
   best?: string;
   faves: MenuRow[];
   signatures: SignatureSet;
+  busy?: HallBusy;
 }) {
   const [open, setOpen] = useState(false);
   const sigs = faves.filter((r) => isSignature(r, signatures));
@@ -264,6 +352,7 @@ function Hero({
           {canOpen && <Text style={[styles.heroChevron, open && { transform: [{ rotate: '90deg' }] }]}>›</Text>}
         </View>
         <Text style={styles.heroHall}>{hall ?? 'Nothing posted yet'}</Text>
+        <BusyLine busy={busy} light />
         {!open && top.length > 0 && (
           <Text style={styles.heroDishes}>
             {sigs.length ? '★ ' : named.length ? '♥ ' : ''}
@@ -342,6 +431,8 @@ function HallSection({
   userId,
   date,
   checkIn,
+  onRemove,
+  busy,
 }: {
   hallId: string;
   name: string;
@@ -358,6 +449,9 @@ function HallSection({
   date: string;
   /** The user's check-in for this meal today, at any hall. */
   checkIn?: CheckIn;
+  /** Un-favorite by groupKey (signed in only); liked rows can then be swiped right. */
+  onRemove?: (key: string) => void;
+  busy?: HallBusy;
 }) {
   const ateHere = checkIn?.hall_id === hallId;
   const [showFull, setShowFull] = useState(false);
@@ -386,6 +480,7 @@ function HallSection({
           {name}
         </Text>
         {ateHere && <Text style={[styles.small, { color: colors.gold, fontWeight: '600' }]}>✓ Ate here</Text>}
+        <BusyPill busy={busy} />
         <Text style={styles.small}>
           {featured.length} pick{featured.length === 1 ? '' : 's'}
         </Text>
@@ -393,38 +488,45 @@ function HallSection({
 
       {open && (
         <View style={styles.hallBody}>
+          <BusyLine busy={busy} />
           {featured.map((r) => {
             const rating = ratings?.get(`${hallId}|${meal}|${r.dish_id}`);
             return (
-              <View key={groupKey(r)} style={styles.dishRow}>
-                <DishImage
-                  name={titleOf(r)}
-                  category={r.category}
-                  imageUrl={r.image_url}
-                  style={{ width: 44, height: 44, borderRadius: radius.md }}
-                />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={styles.dishName}>
-                    {isSignature(r, signatures) ? (
-                      <Text style={{ color: colors.gold }}>★ </Text>
-                    ) : (
-                      tierOf(r, swipes) === 'liked' && <Text style={{ color: colors.terp }}>♥ </Text>
-                    )}
-                    {titleOf(r)}
-                  </Text>
-                  <Text numberOfLines={1} style={styles.small}>
-                    {r.station}
-                  </Text>
+              <SwipeToRemove
+                key={groupKey(r)}
+                enabled={!!onRemove && tierOf(r, swipes) === 'liked'}
+                onRemove={() => onRemove?.(groupKey(r))}
+              >
+                <View style={styles.dishRow}>
+                  <DishImage
+                    name={titleOf(r)}
+                    category={r.category}
+                    imageUrl={r.image_url}
+                    style={{ width: 44, height: 44, borderRadius: radius.md }}
+                  />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={styles.dishName}>
+                      {isSignature(r, signatures) ? (
+                        <Text style={{ color: colors.gold }}>★ </Text>
+                      ) : (
+                        tierOf(r, swipes) === 'liked' && <Text style={{ color: colors.terp }}>♥ </Text>
+                      )}
+                      {titleOf(r)}
+                    </Text>
+                    <Text numberOfLines={1} style={styles.small}>
+                      {r.station}
+                    </Text>
+                  </View>
+                  {rating && rating.ups + rating.downs > 0 && (
+                    <Text style={styles.small}>
+                      {[rating.ups > 0 && `👍 ${rating.ups}`, rating.downs > 0 && `👎 ${rating.downs}`]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </Text>
+                  )}
+                  {r.likes > 0 && <Text style={styles.small}>♥ {r.likes}</Text>}
                 </View>
-                {rating && rating.ups + rating.downs > 0 && (
-                  <Text style={styles.small}>
-                    {[rating.ups > 0 && `👍 ${rating.ups}`, rating.downs > 0 && `👎 ${rating.downs}`]
-                      .filter(Boolean)
-                      .join(' ')}
-                  </Text>
-                )}
-                {r.likes > 0 && <Text style={styles.small}>♥ {r.likes}</Text>}
-              </View>
+              </SwipeToRemove>
             );
           })}
           {rest.length > 0 && (
@@ -625,6 +727,10 @@ const styles = StyleSheet.create({
   primaryText: { color: colors.white, fontSize: 15, fontWeight: '600' },
   secondary: { borderColor: colors.line, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 16, justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.ink },
+  days: { flexDirection: 'row', gap: 8, marginBottom: 20 },
+  day: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999, borderColor: colors.line, borderWidth: 1 },
+  dayOn: { backgroundColor: colors.terp, borderColor: colors.terp },
+  dayText: { color: colors.mute, fontSize: 14, fontWeight: '600' },
   date: { color: colors.mute, fontSize: 14 },
   title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.5, marginBottom: 16 },
   error: { color: colors.terp, marginBottom: 12 },
