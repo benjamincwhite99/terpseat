@@ -130,6 +130,10 @@ The Worker secrets were set with `wrangler secret bulk`. Never commit or echo th
 - Admin RPCs check `is_admin()`: `set_food_featured`, `set_food_dish`, `rename_dish`, `set_food_category`, `set_food_photo`, `admin_curate_list`, `admin_review_queue`.
 - Service-only RPCs: `ingest_menu`, `bulk_set_categories`, `apply_dish_groups`, `digest_jobs` (unions dish likes with `food_favorites`, skips `hidden_halls`, each dish carries `likes`).
 - Public reads go through `menu_for_day`, `school_is_curated` and `dish_ratings_for_day`.
+- `menu_for_day` **fallback picks** (2026-11-14): when a hall/meal has fewer than 4 featured entrées, it also returns posted entrées with `featured = true` (no dish link), filling up to 4.
+  - One per station first; real stations come before the salad bar, bakery and "Sides" stations.
+  - Added because UMD sometimes leaves main stations unposted (the Y, Nov 14–15), and the Y is lightly curated.
+  - Only this RPC changes; `foods.featured`, the admin and the digest are unaffected.
 
 ## Gotchas learned the hard way
 
