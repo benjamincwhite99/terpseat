@@ -51,7 +51,7 @@ export function Privacy() {
       <H>How we use it</H>
       <p>
         Only to run MDChews: recommending a dining hall, ranking menus, sending the notifications you asked for, and
-        showing anonymous totals such as “120 Terps like Orange Chicken,” and your own stats page. Other users never see
+        showing anonymous totals such as “120 students like Orange Chicken,” and your own stats page. Other users never see
         your individual likes, check-ins, name or email.
       </p>
       <H>What we don't do</H>

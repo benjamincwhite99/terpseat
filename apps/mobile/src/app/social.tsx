@@ -232,7 +232,7 @@ function ChatRules({ userId }: { userId: string }) {
           <Text style={{ fontSize: 30 }}>💬</Text>
           <Text style={styles.rulesTitle}>Join the campus chat</Text>
           <Text style={styles.rulesLead}>
-            One anonymous feed for what's good at the dining halls. Other Terps only see your level, never your name.
+            One anonymous feed for what's good at the dining halls. Other students only see your level, never your name.
           </Text>
         </LinearGradient>
         <View style={{ padding: 20 }}>

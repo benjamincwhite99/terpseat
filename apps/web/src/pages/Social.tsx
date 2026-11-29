@@ -231,7 +231,7 @@ function ChatRules({ userId }: { userId: string }) {
           </p>
           <h2 className="mt-2 text-xl font-bold">Join the campus chat</h2>
           <p className="mt-1 text-sm text-white/85">
-            One anonymous feed for what's good at the dining halls. Other Terps only see your level, never your name.
+            One anonymous feed for what's good at the dining halls. Other students only see your level, never your name.
           </p>
         </div>
         <div className="p-5">

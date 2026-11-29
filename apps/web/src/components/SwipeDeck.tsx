@@ -184,7 +184,7 @@ function Card({ card, behind, children }: { card: DeckFood; behind?: boolean; ch
       <div className="relative mt-3 flex flex-wrap gap-2 text-xs text-white/70">
         {card.where && <span className="rounded-full bg-gold/15 px-2 py-0.5 text-gold">Today · {card.where}</span>}
         {card.days_served != null && <span>Served {card.days_served} days in the last 2 months</span>}
-        {card.likes > 0 && <span>· {card.likes} Terps love it</span>}
+        {card.likes > 0 && <span>· {card.likes} students love it</span>}
       </div>
       {card.image_url && card.image_credit && (
         <p className="relative mt-2 truncate text-[10px] text-white/50">{creditLine(card.image_credit)} · stock photo</p>

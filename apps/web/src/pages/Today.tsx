@@ -211,7 +211,7 @@ function Trending({ dishes }: { dishes: DishToday[] }) {
   if (top.length === 0) return null;
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-xl font-semibold">🔥 Terps are loving</h2>
+      <h2 className="mb-2 text-xl font-semibold">🔥 Students are loving</h2>
       <div className="grid grid-cols-3 gap-2">
         {top.map((d, i) => (
           <div key={d.dishId} className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-white/[0.06] p-3">

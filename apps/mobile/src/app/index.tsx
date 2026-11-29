@@ -394,7 +394,7 @@ function Trending({ dishes }: { dishes: DishToday[] }) {
   if (top.length === 0) return null;
   return (
     <View style={{ marginBottom: 24 }}>
-      <Text style={styles.h2}>🔥 Terps are loving</Text>
+      <Text style={styles.h2}>🔥 Students are loving</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {top.map((d, i) => (
           <View key={d.dishId} style={[styles.card, { flex: 1, overflow: 'hidden' }]}>

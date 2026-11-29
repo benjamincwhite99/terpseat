@@ -242,7 +242,7 @@ function Card({ card, behind, children }: { card: DeckFood; behind?: boolean; ch
         <Text style={styles.meta}>
           {[
             card.days_served != null && `Served ${card.days_served} days in the last 2 months`,
-            card.likes > 0 && `${card.likes} Terps love it`,
+            card.likes > 0 && `${card.likes} students love it`,
           ]
             .filter(Boolean)
             .join(' · ')}
