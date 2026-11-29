@@ -2,7 +2,7 @@
  * Dining hall busyness from the official UMD app's public pages (see packages/shared/src/busy.ts).
  *   live      every 10 minutes while halls are open: one page fetch, upsert hall_busyness
  *   averages  weekly (and on demand): 21 hall/weekday pages, upsert hall_busy_averages
- * UMD gets one request per 10 minutes no matter how many people use TerpsEat.
+ * UMD gets one request per 10 minutes no matter how many people use MDChews.
  */
 import {
   UMD_BUSY_BASE,
@@ -19,7 +19,7 @@ export interface BusyEnv {
   SUPABASE_SERVICE_ROLE_KEY: string;
 }
 
-const HEADERS = { 'User-Agent': 'TerpsEat/1.0 (+https://www.terpseat.com)', Accept: 'text/html' };
+const HEADERS = { 'User-Agent': 'MDChews/1.0 (+https://www.mdchews.com)', Accept: 'text/html' };
 
 async function page(url: string): Promise<string> {
   const res = await fetch(url, { headers: HEADERS });

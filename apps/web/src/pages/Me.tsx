@@ -304,7 +304,7 @@ function DigestSettings({ userId, profile }: { userId: string; profile: Profile 
   const note =
     support === 'needs-install' ? (
       <>
-        On iPhone, tap <b className="text-white">Share → Add to Home Screen</b>, then open TerpsEat from your home screen
+        On iPhone, tap <b className="text-white">Share → Add to Home Screen</b>, then open MDChews from your home screen
         to turn this on.
       </>
     ) : support === 'denied' ? (

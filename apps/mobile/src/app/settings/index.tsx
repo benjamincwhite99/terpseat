@@ -55,11 +55,11 @@ export default function SettingsScreen() {
         )}
 
         <Group title="About">
-          <Row label="Privacy Policy" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/privacy')} />
-          <Row label="Terms of Use" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/terms')} />
-          <Row label="Help & support" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/support')} />
+          <Row label="Privacy Policy" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.mdchews.com/privacy')} />
+          <Row label="Terms of Use" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.mdchews.com/terms')} />
+          <Row label="Help & support" chevron onPress={() => WebBrowser.openBrowserAsync('https://www.mdchews.com/support')} />
           <Row label="Photo credits" chevron onPress={() => router.push('/settings/credits')} />
-          <Row label="Contact us" chevron onPress={() => Linking.openURL('mailto:benjamincwhite99@gmail.com?subject=TerpsEat')} />
+          <Row label="Contact us" chevron onPress={() => Linking.openURL('mailto:benjamincwhite99@gmail.com?subject=MDChews')} />
         </Group>
       </ScrollView>
     </SafeAreaView>
@@ -188,7 +188,7 @@ function Notifications({ userId, profile }: { userId: string; profile: Profile }
       title="Notifications"
       footer={
         permission === 'denied'
-          ? 'Notifications are turned off for TerpsEat in the iPhone Settings app.'
+          ? 'Notifications are turned off for MDChews in the iPhone Settings app.'
           : 'One notification on days your ★ signature dishes are served: the best pick for each meal.'
       }
     >

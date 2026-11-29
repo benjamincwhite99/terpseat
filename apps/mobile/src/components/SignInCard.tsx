@@ -69,11 +69,11 @@ export function SignInCard({ title, body }: { title: string; body: string }) {
 
       <Text style={styles.legal}>
         By continuing you agree to the{' '}
-        <Text style={styles.link} onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/terms')}>
+        <Text style={styles.link} onPress={() => WebBrowser.openBrowserAsync('https://www.mdchews.com/terms')}>
           Terms
         </Text>{' '}
         and{' '}
-        <Text style={styles.link} onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/privacy')}>
+        <Text style={styles.link} onPress={() => WebBrowser.openBrowserAsync('https://www.mdchews.com/privacy')}>
           Privacy Policy
         </Text>
         .

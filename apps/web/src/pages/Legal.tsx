@@ -21,7 +21,7 @@ export function Privacy() {
   return (
     <Page title="Privacy Policy">
       <p>
-        TerpsEat is an independent, student-run app that shows which University of Maryland dining hall is serving the
+        MDChews is an independent, student-run app that shows which University of Maryland dining hall is serving the
         dishes you like. It is not affiliated with or endorsed by the University of Maryland or UMD Dining Services.
       </p>
       <H>What we collect</H>
@@ -33,7 +33,7 @@ export function Privacy() {
         <li>
           <b>From Sign in with Apple:</b> an Apple account ID and the email address Apple shares with us (which may be a
           private relay address), plus your name if you choose to share it. When you delete your account we also ask
-          Apple to revoke TerpsEat's access.
+          Apple to revoke MDChews's access.
         </li>
         <li>
           <b>What you tell the app:</b> the dishes you like or pass on, dietary preferences, allergens you choose to hide,
@@ -50,7 +50,7 @@ export function Privacy() {
       </ul>
       <H>How we use it</H>
       <p>
-        Only to run TerpsEat: recommending a dining hall, ranking menus, sending the notifications you asked for, and
+        Only to run MDChews: recommending a dining hall, ranking menus, sending the notifications you asked for, and
         showing anonymous totals such as “120 Terps like Orange Chicken,” and your own stats page. Other users never see
         your individual likes, check-ins, name or email.
       </p>
@@ -79,17 +79,17 @@ export function Privacy() {
 export function Terms() {
   return (
     <Page title="Terms of Service">
-      <p>By using TerpsEat you agree to these terms.</p>
+      <p>By using MDChews you agree to these terms.</p>
       <H>The service</H>
       <p>
-        TerpsEat is a free, student-run app. It is not affiliated with or endorsed by the University of Maryland or UMD
+        MDChews is a free, student-run app. It is not affiliated with or endorsed by the University of Maryland or UMD
         Dining Services. Menus are copied automatically from UMD's public nutrition website and may be incomplete,
         late, or wrong. Dining halls change menus without notice.
       </p>
       <H>Allergens and diet info</H>
       <p>
         Allergen and diet labels come from UMD's data and our filters are a convenience only.{' '}
-        <b>Never rely on TerpsEat for allergy safety</b> — always confirm with dining staff and posted labels.
+        <b>Never rely on MDChews for allergy safety</b> — always confirm with dining staff and posted labels.
       </p>
       <H>Your account</H>
       <p>
@@ -115,7 +115,7 @@ export function Terms() {
       </p>
       <H>No warranty</H>
       <p>
-        TerpsEat is provided “as is” without warranties of any kind. To the extent allowed by law, we aren't liable for
+        MDChews is provided “as is” without warranties of any kind. To the extent allowed by law, we aren't liable for
         any damages arising from your use of the app.
       </p>
       <H>Contact</H>
@@ -130,7 +130,7 @@ export function Support() {
   return (
     <Page title="Support">
       <p>
-        TerpsEat is a free, student-run app for the University of Maryland dining halls. Questions, bug reports, a post
+        MDChews is a free, student-run app for the University of Maryland dining halls. Questions, bug reports, a post
         that needs a look, or a photo you want removed: email us and a real person will reply, usually within a day.
       </p>
       <p>

@@ -4,8 +4,8 @@ compatibility_date = "2026-10-01"
 
 # UTC, hourly 09–17 = 05:00–12:00 America/New_York in both DST seasons.
 # The handler checks the local hour: scrape at 05 and 10, digest every hour.
-# api.terpseat.com serves the app-facing routes (POST /apple/revoke).
-routes = [{ pattern = "api.terpseat.com", custom_domain = true }]
+# api.mdchews.com serves the app-facing routes (POST /apple/revoke). api.terpseat.com stays for installed 1.0.x builds.
+routes = [{ pattern = "api.mdchews.com", custom_domain = true }, { pattern = "api.terpseat.com", custom_domain = true }]
 # Keep the workers.dev URL for the manual /run calls in the README.
 workers_dev = true
 

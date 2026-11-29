@@ -1,4 +1,7 @@
-# TerpsEat — Session Handoff
+# MDChews (formerly TerpsEat) — Session Handoff
+
+> **Rebrand (2026-11-29):** after UMD asked us to drop "TerpsEat", the app is now **MDChews** at **mdchews.com** (`api.mdchews.com` for the app API). Only the visible name and the domain changed. Internal identifiers stay as they are: bundle id `com.terpseat.app`, URL scheme `terpseat://`, EAS slug, Supabase project, Worker/Queue names, `@terpseat/*` packages, and storage keys. terpseat.com and api.terpseat.com stay attached so installed 1.0.x builds keep working. Notes below from before this date still use the old name.
+
 
 _Last updated: 2026-11-13 · **1.0.0 live on the App Store; 1.0.1 in review** · all code is pushed on `main` (deployed: DB incl. the `signature_dishes` migration, web, cron worker + `api.terpseat.com`; iOS **build 9** submitted to TestFlight)._
 

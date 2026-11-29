@@ -2,7 +2,7 @@
 // `workbox.importScripts` in vite.config.ts. Payload: {title, body, url}.
 
 self.addEventListener('push', (event) => {
-  let msg = { title: 'TerpsEat', body: '', url: '/' };
+  let msg = { title: 'MDChews', body: '', url: '/' };
   try {
     if (event.data) msg = { ...msg, ...event.data.json() };
   } catch {

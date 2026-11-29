@@ -2,7 +2,7 @@ import { categorize } from './classify';
 import { displayName, foodKey } from './normalize';
 import type { IngestItem, MenuSourceAdapter, ScrapedItem } from './types';
 
-export const USER_AGENT = 'TerpsEatBot/0.1 (+https://terpseat.com; student-run menu aggregator)';
+export const USER_AGENT = 'MDChewsBot/0.1 (+https://mdchews.com; student-run menu aggregator)';
 
 export function toIngestItems(items: ScrapedItem[]): IngestItem[] {
   const out: IngestItem[] = [];

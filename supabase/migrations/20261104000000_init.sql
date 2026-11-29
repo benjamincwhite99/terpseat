@@ -1,4 +1,4 @@
--- TerpsEat initial schema.
+-- MDChews initial schema.
 -- Public menu data (schools/halls/foods/menu_items) is readable by everyone.
 -- Per-user data (profiles/swipes/ratings/push) is visible only to its owner.
 -- Writes to menu data happen only through the service role (scraper).

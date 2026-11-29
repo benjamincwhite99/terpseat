@@ -41,7 +41,7 @@ export async function enablePush(): Promise<void> {
   const { granted } = await Notifications.requestPermissionsAsync({
     ios: { allowAlert: true, allowBadge: false, allowSound: true },
   });
-  if (!granted) throw new Error('Notifications are off for TerpsEat. Turn them on in the Settings app.');
+  if (!granted) throw new Error('Notifications are off for MDChews. Turn them on in the Settings app.');
   const token = await expoToken();
   const { error } = await supabase.rpc('save_expo_push_token', { p_token: token });
   if (error) throw new Error(error.message);

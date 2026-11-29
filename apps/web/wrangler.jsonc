@@ -11,6 +11,9 @@
     "not_found_handling": "single-page-application"
   },
   "routes": [
+    { "pattern": "mdchews.com", "custom_domain": true },
+    { "pattern": "www.mdchews.com", "custom_domain": true },
+    // Old domain stays attached so installed 1.0.x builds keep loading photos.
     { "pattern": "terpseat.com", "custom_domain": true },
     { "pattern": "www.terpseat.com", "custom_domain": true }
   ]

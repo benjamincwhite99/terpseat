@@ -53,7 +53,7 @@ export async function signInWithApple() {
 
 /**
  * The iOS OAuth client from Google Cloud (bundle ID com.terpseat.app). Signing in with it directly
- * makes Google's screen say "continue to TerpsEat" instead of the Supabase project's domain.
+ * makes Google's screen say "continue to MDChews" instead of the Supabase project's domain.
  * Supabase's Google provider must list it under Client IDs to accept its ID tokens.
  */
 const GOOGLE_IOS_CLIENT_ID: string = '797903730205-8kfmar5uk55528lg4dcp23evtl2hjqdv.apps.googleusercontent.com';
@@ -151,7 +151,7 @@ async function signInWithGoogleViaSupabase() {
 
 export const signOut = () => supabase.auth.signOut();
 
-const API = 'https://api.terpseat.com';
+const API = 'https://api.mdchews.com';
 
 /**
  * Apple requires revoking Sign in with Apple tokens when the account is deleted.

@@ -1,4 +1,4 @@
-# TerpsEat
+# MDChews
 
 Tells UMD students which dining hall has their favorite food today. Swipe on dishes, get a morning push ("Orange Chicken is at the Y for lunch"), and see today's menus ranked by what you like.
 
@@ -35,7 +35,7 @@ Tells UMD students which dining hall has their favorite food today. Swipe on dis
    npx wrangler secret put ALERT_WEBHOOK_URL   # optional, Discord webhook URL
    npx wrangler secret put VAPID_PUBLIC_KEY    # from `npm run vapid` (once; rotating breaks subscriptions)
    npx wrangler secret put VAPID_PRIVATE_KEY
-   npx wrangler secret put VAPID_SUBJECT       # https://www.terpseat.com
+   npx wrangler secret put VAPID_SUBJECT       # https://www.mdchews.com
    npx wrangler deploy
    ```
    Put the same public key in `apps/web/.env.local` as `VITE_VAPID_PUBLIC_KEY` before building the web app.

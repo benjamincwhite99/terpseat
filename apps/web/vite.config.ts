@@ -14,8 +14,8 @@ export default defineConfig({
     injectRegister: false,
     includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
     manifest: {
-      name: 'TerpsEat',
-      short_name: 'TerpsEat',
+      name: 'MDChews',
+      short_name: 'MDChews',
       description: 'Which UMD dining hall has your favorite food today.',
       theme_color: '#E21833',
       background_color: '#0f0f10',

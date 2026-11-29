@@ -20,7 +20,7 @@ export function SignInScreen() {
           <View style={styles.top}>
             <Image source={require('../../assets/icon.png')} style={styles.icon} />
             <Text style={styles.title}>
-              Terps<Text style={{ color: colors.terp }}>Eat</Text>
+              MD<Text style={{ color: colors.terp }}>Chews</Text>
             </Text>
             <Text style={styles.tagline}>Know which dining hall has your favorites, every day.</Text>
             <View style={styles.points}>

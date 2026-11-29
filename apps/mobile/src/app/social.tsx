@@ -255,7 +255,7 @@ function ChatRules({ userId }: { userId: string }) {
             <View style={[styles.box, checked && styles.boxOn]}>{checked && <Text style={styles.check}>✓</Text>}</View>
             <Text style={[styles.mute, { flex: 1, lineHeight: 20 }]}>
               I agree to the chat rules and the{' '}
-              <Text style={styles.link} onPress={() => WebBrowser.openBrowserAsync('https://www.terpseat.com/terms')}>
+              <Text style={styles.link} onPress={() => WebBrowser.openBrowserAsync('https://www.mdchews.com/terms')}>
                 Terms of Service
               </Text>
               .

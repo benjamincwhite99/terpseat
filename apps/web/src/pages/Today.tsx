@@ -85,7 +85,7 @@ export function Today({ userId, profile }: { userId?: string; profile?: Profile 
       <header className="mb-4">
         <p className="text-sm text-mute">{prettyDate(date)}</p>
         <h1 className="text-[34px] font-bold tracking-tight">
-          Terps<span className="text-terp">Eat</span>
+          MD<span className="text-terp">Chews</span>
         </h1>
       </header>
 

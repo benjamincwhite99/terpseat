@@ -159,7 +159,7 @@ export default function TodayScreen() {
       >
         <Text style={styles.date}>{prettyDate(viewDate)}</Text>
         <Text style={styles.title}>
-          Terps<Text style={{ color: colors.terp }}>Eat</Text>
+          MD<Text style={{ color: colors.terp }}>Chews</Text>
         </Text>
 
         <View style={styles.days} accessibilityRole="tablist">

@@ -25,7 +25,7 @@ if (!url || !key) throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KE
 const DIR = 'apps/web/public/photos';
 const MANIFEST = 'apps/web/src/photo-manifest.json';
 // Wikimedia's User-Agent policy asks bots to identify themselves with a contact URL.
-const UA = 'TerpsEat/1.0 (https://www.terpseat.com; photo cache)';
+const UA = 'MDChews/1.0 (https://www.mdchews.com; photo cache)';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function photoUrls(): Promise<string[]> {

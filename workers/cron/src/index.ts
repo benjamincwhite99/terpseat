@@ -1,5 +1,5 @@
 /**
- * TerpsEat cron worker (Workers Free friendly).
+ * MDChews cron worker (Workers Free friendly).
  *
  * Free Workers get ~10ms CPU per invocation and a UMD menu page costs ~5ms to
  * parse, so one invocation can't scrape all 24 hall-days. Instead:
@@ -175,7 +175,7 @@ async function sendPush(env: Env, job: PushJob): Promise<boolean> {
     // About four hours: a digest that arrives after lunch is pointless.
     { data: JSON.stringify(job.message), options: { ttl: 4 * 60 * 60, urgency: 'normal', topic: 'digest' } },
     { endpoint: job.endpoint, expirationTime: null, keys: { p256dh: job.p256dh, auth: job.auth } },
-    { subject: env.VAPID_SUBJECT ?? 'https://www.terpseat.com', publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY },
+    { subject: env.VAPID_SUBJECT ?? 'https://www.mdchews.com', publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY },
   );
   const res = await fetch(job.endpoint, payload);
   if (res.status === 404 || res.status === 410) {
@@ -215,7 +215,7 @@ export default {
     }
     if (hour === 5 && now.getUTCDay() === 0) {
       await refreshBusyAverages(env).catch((e) =>
-        alert(env, `⚠️ TerpsEat busy averages failed: ${e instanceof Error ? e.message : String(e)}`),
+        alert(env, `⚠️ MDChews busy averages failed: ${e instanceof Error ? e.message : String(e)}`),
       );
     }
     if (hour === 5) await enqueue(env.SCRAPE_QUEUE, buildJobs(now, lookahead(env)));
@@ -223,7 +223,7 @@ export default {
     // Today's menu is already in the DB from yesterday's lookahead scrape.
     if (DIGEST_HOURS.includes(hour)) {
       await runDigest(env, localDate(now, umdAdapter.timezone), hour).catch((e) =>
-        alert(env, `⚠️ TerpsEat digest ${hour}:00 failed: ${e instanceof Error ? e.message : String(e)}`),
+        alert(env, `⚠️ MDChews digest ${hour}:00 failed: ${e instanceof Error ? e.message : String(e)}`),
       );
     }
   },
@@ -242,13 +242,13 @@ export default {
         const result = await scrapeHallDay(adapter, job.hallSourceId, job.date);
         const rows = await pushToSupabase(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, adapter.schoolSlug, result);
         console.log(`${job.school}/${hall} ${job.date}: ${rows} rows`);
-        if (rows === 0 && job.isToday) await alert(env, `⚠️ TerpsEat: ${hall} has 0 items for today (${job.date})`);
+        if (rows === 0 && job.isToday) await alert(env, `⚠️ MDChews: ${hall} has 0 items for today (${job.date})`);
         msg.ack();
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         console.error(`${job.school}/${hall} ${job.date} failed (attempt ${msg.attempts}): ${message}`);
         if (msg.attempts >= 3) {
-          await alert(env, `⚠️ TerpsEat scrape failed 3x: ${hall} ${job.date}: ${message}`);
+          await alert(env, `⚠️ MDChews scrape failed 3x: ${hall} ${job.date}: ${message}`);
           msg.ack();
         } else {
           msg.retry({ delaySeconds: 60 });
